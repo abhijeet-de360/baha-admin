@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 
-import kidsFashionBg from '@/assets/kids-fashion-bg.jpg'
-import bigLogo from '@/assets/big-logo.png'
+import kidsFashionBg from '@/assets/kids-fashion-bg.webp'
+import bigLogo from '@/assets/big-logo.webp'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('admin@baha.io')

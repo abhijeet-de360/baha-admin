@@ -31,7 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import bigLogo from '@/assets/big-logo.png'
+import bigLogo from '@/assets/big-logo.webp'
 
 interface HeaderProps {
   onToggleMobileMenu?: () => void

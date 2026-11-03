@@ -4,8 +4,8 @@ import { LayoutDashboard, Settings, ChevronLeft, ChevronRight, HelpCircle, BookO
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
-import bigLogo from '@/assets/big-logo.png'
-import smallLogo from '@/assets/small-logo.png'
+import bigLogo from '@/assets/big-logo.webp'
+import smallLogo from '@/assets/small-logo.webp'
 
 interface NavItem {
   label: string
