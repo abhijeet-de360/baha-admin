@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from "react";
 import {
   Globe,
   CreditCard,
@@ -12,114 +12,240 @@ import {
   MessageSquare,
   DollarSign,
   PackageCheck,
-  Percent,
   Share2,
   Tv,
-} from 'lucide-react'
+  MapPin,
+  Loader2,
+} from "lucide-react";
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { RichTextEditor } from '@/components/ui/rich-text-editor'
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { RichEditor } from "@/components/ui/rich-editor";
+import {
+  getAllSettings,
+  updateSettings,
+  type ContactInfo,
+  type SocialLinks,
+  type PaymentInfo,
+  type SettingsData,
+} from "@/store/settingsSlice";
+import { useDispatch, useSelector } from "react-redux";
+import type { AppDispatch, RootState } from "@/store/store";
 
 type TabType =
-  | 'social'
-  | 'delivery'
-  | 'privacy'
-  | 'terms'
-  | 'shipping'
-  | 'refund'
+  | "contact"
+  | "social"
+  | "delivery"
+  | "privacy"
+  | "terms"
+  | "shipping"
+  | "refund";
 
 interface TabItem {
-  id: TabType
-  title: string
-  desc: string
-  icon: React.ElementType
+  id: TabType;
+  title: string;
+  desc: string;
+  icon: React.ElementType;
 }
 
 const TAB_ITEMS: TabItem[] = [
   {
-    id: 'social',
-    title: 'Social & Contact Info',
-    desc: 'Phone, email, and social profiles',
-    icon: Globe,
+    id: "contact",
+    title: "Contact Info",
+    desc: "Store phone, email, WhatsApp & address",
+    icon: Phone,
   },
   {
-    id: 'delivery',
-    title: 'Delivery Charges & COD',
-    desc: 'Prepaid/COD fees & partial payments',
+    id: "social",
+    title: "Social Info",
+    desc: "Social media profile handles & links",
+    icon: Share2,
+  },
+  {
+    id: "delivery",
+    title: "Delivery Charges & COD",
+    desc: "Prepaid/COD fees & thresholds",
     icon: CreditCard,
   },
   {
-    id: 'privacy',
-    title: 'Privacy Policy',
-    desc: 'User data & privacy statement',
+    id: "privacy",
+    title: "Privacy Policy",
+    desc: "User data & privacy statement",
     icon: ShieldCheck,
   },
   {
-    id: 'terms',
-    title: 'Terms & Conditions',
-    desc: 'Store rules & service terms',
+    id: "terms",
+    title: "Terms & Conditions",
+    desc: "Store rules & service terms",
     icon: FileText,
   },
   {
-    id: 'shipping',
-    title: 'Shipping & Delivery',
-    desc: 'Timelines and delivery methods',
+    id: "shipping",
+    title: "Shipping & Delivery",
+    desc: "Timelines and delivery methods",
     icon: Truck,
   },
   {
-    id: 'refund',
-    title: 'Return & Refund Policy',
-    desc: 'Returns window & refund rules',
+    id: "refund",
+    title: "Return & Refund Policy",
+    desc: "Returns window & refund rules",
     icon: RotateCcw,
   },
-]
+];
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<TabType>('social')
-  const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
+  const dispatch = useDispatch<AppDispatch>();
+  const settingsVar = useSelector((state: RootState) => state.settings);
 
-  // Social & Contact State
-  const [contactInfo, setContactInfo] = useState({
-    email: 'info@baha.com',
-    phone: '+919876543210',
-    whatsapp: '+919876543210',
-    instagram: 'https://instagram.com',
-    facebook: 'https://facebook.com',
-    twitter: 'https://x.com',
-    youtube: 'https://www.youtube.com',
-  })
+  const [activeTab, setActiveTab] = useState<TabType>("contact");
 
-  // Delivery & COD State
-  const [deliverySetup, setDeliverySetup] = useState({
-    prepaidFee: '0',
-    prepaidFreeThreshold: '0',
-    codFee: '50',
-    codFreeThreshold: '0',
-    maxCodAmount: '5000',
-    partialCodRequired: true,
-    partialType: 'Fixed Amount (₹)',
-    partialValue: '55',
-  })
+  // Unified settings form state (mirrors API / ISettings schema)
+  const [settingsForm, setSettingsForm] = useState<SettingsData>({
+    contactInfo: {
+      address: "",
+      email: "",
+      phone: "",
+      whatsapp: "",
+    },
+    socialLinks: {
+      facebook: "",
+      instagram: "",
+      twitter: "",
+      youtube: "",
+      linkedin: "",
+    },
+    paymentInfo: {
+      prepaidDeliveryFee: 0,
+      freePrepaidDeliveryOn: 0,
+      codDeliveryFee: 0,
+      freeCodDeliveryOn: 0,
+      maxFreeCodDeliveryOn: 0,
+    },
+    privacyPolicy: "",
+    termsConditions: "",
+    shippingPolicy: "",
+    returnPolicy: "",
+  });
 
-  // Policies State
-  const [policies, setPolicies] = useState({
-    privacy:
-      'We value your privacy. We collect personal information such as name, email, phone number, and address strictly for processing orders and enhancing your shopping experience. We never sell or share your data with unauthorized third parties.',
-    terms:
-      'By accessing and placing an order with Sree Vedics, you confirm that you are in agreement with and bound by the terms of service contained herein. Orders are subject to stock availability and pricing verification.',
-    shipping:
-      'Orders are processed within 24-48 hours. Standard delivery takes 3-7 business days across India depending on pincode serviceability. Express shipping option is available at checkout.',
-    refund:
-      'We accept returns within 7 days of product delivery. Products must be unopened, in their original packaging, and accompanied by the receipt.',
-  })
+  // Fetch settings on mount
+  useEffect(() => {
+    dispatch(getAllSettings());
+  }, [dispatch]);
 
-  const triggerSaveSuccess = (message: string) => {
-    setSaveSuccess(message)
-    setTimeout(() => setSaveSuccess(null), 3000)
-  }
+  // Sync settingsForm whenever settings from API/store changes
+  useEffect(() => {
+    if (settingsVar.settings) {
+      setSettingsForm({
+        contactInfo: {
+          address: settingsVar.settings.contactInfo?.address || "",
+          email: settingsVar.settings.contactInfo?.email || "",
+          phone: settingsVar.settings.contactInfo?.phone || "",
+          whatsapp: settingsVar.settings.contactInfo?.whatsapp || "",
+        },
+        socialLinks: {
+          facebook: settingsVar.settings.socialLinks?.facebook || "",
+          instagram: settingsVar.settings.socialLinks?.instagram || "",
+          twitter: settingsVar.settings.socialLinks?.twitter || "",
+          youtube: settingsVar.settings.socialLinks?.youtube || "",
+          linkedin: settingsVar.settings.socialLinks?.linkedin || "",
+        },
+        paymentInfo: {
+          prepaidDeliveryFee:
+            settingsVar.settings.paymentInfo?.prepaidDeliveryFee ?? 0,
+          freePrepaidDeliveryOn:
+            settingsVar.settings.paymentInfo?.freePrepaidDeliveryOn ?? 0,
+          codDeliveryFee: settingsVar.settings.paymentInfo?.codDeliveryFee ?? 0,
+          freeCodDeliveryOn:
+            settingsVar.settings.paymentInfo?.freeCodDeliveryOn ?? 0,
+          maxFreeCodDeliveryOn:
+            settingsVar.settings.paymentInfo?.maxFreeCodDeliveryOn ?? 0,
+        },
+        privacyPolicy: settingsVar.settings.privacyPolicy || "",
+        termsConditions: settingsVar.settings.termsConditions || "",
+        shippingPolicy: settingsVar.settings.shippingPolicy || "",
+        returnPolicy: settingsVar.settings.returnPolicy || "",
+      });
+    }
+  }, [settingsVar.settings]);
+
+  // Save Contact Info
+  const handleSaveContact = async () => {
+    await dispatch(updateSettings({ contactInfo: settingsForm.contactInfo }));
+  };
+
+  // Save Social Links
+  const handleSaveSocial = async () => {
+    await dispatch(updateSettings({ socialLinks: settingsForm.socialLinks }));
+  };
+
+  // Save Payment & Delivery Setup
+  const handleSaveDelivery = async () => {
+    const payload = {
+      paymentInfo: {
+        prepaidDeliveryFee:
+          Number(settingsForm.paymentInfo.prepaidDeliveryFee) || 0,
+        freePrepaidDeliveryOn:
+          Number(settingsForm.paymentInfo.freePrepaidDeliveryOn) || 0,
+        codDeliveryFee: Number(settingsForm.paymentInfo.codDeliveryFee) || 0,
+        freeCodDeliveryOn:
+          Number(settingsForm.paymentInfo.freeCodDeliveryOn) || 0,
+        maxFreeCodDeliveryOn:
+          Number(settingsForm.paymentInfo.maxFreeCodDeliveryOn) || 0,
+      },
+    };
+    await dispatch(updateSettings(payload));
+  };
+
+  // Save Policy
+  const handleSavePolicy = async () => {
+    const payload: Partial<SettingsData> = {};
+
+    if (activeTab === "privacy") {
+      payload.privacyPolicy = settingsForm.privacyPolicy;
+    } else if (activeTab === "terms") {
+      payload.termsConditions = settingsForm.termsConditions;
+    } else if (activeTab === "shipping") {
+      payload.shippingPolicy = settingsForm.shippingPolicy;
+    } else if (activeTab === "refund") {
+      payload.returnPolicy = settingsForm.returnPolicy;
+    }
+
+    await dispatch(updateSettings(payload));
+  };
+
+  // Helper for current policy value
+  const getPolicyValue = (tab: "privacy" | "terms" | "shipping" | "refund") => {
+    switch (tab) {
+      case "privacy":
+        return settingsForm.privacyPolicy;
+      case "terms":
+        return settingsForm.termsConditions;
+      case "shipping":
+        return settingsForm.shippingPolicy;
+      case "refund":
+        return settingsForm.returnPolicy;
+      default:
+        return "";
+    }
+  };
+
+  const handlePolicyChange = (val: string) => {
+    switch (activeTab) {
+      case "privacy":
+        setSettingsForm((prev) => ({ ...prev, privacyPolicy: val }));
+        break;
+      case "terms":
+        setSettingsForm((prev) => ({ ...prev, termsConditions: val }));
+        break;
+      case "shipping":
+        setSettingsForm((prev) => ({ ...prev, shippingPolicy: val }));
+        break;
+      case "refund":
+        setSettingsForm((prev) => ({ ...prev, returnPolicy: val }));
+        break;
+    }
+  };
 
   return (
     <div className="space-y-6 w-full mx-auto font-sans pb-16">
@@ -134,7 +260,8 @@ export default function Settings() {
           </h1>
         </div>
         <p className="text-xs text-muted-foreground pl-10">
-          Update store contact points, loyalty configurations, policies, and social media handles.
+          Update store contact points, delivery configurations, policies, and
+          social media handles.
         </p>
       </div>
 
@@ -143,25 +270,30 @@ export default function Settings() {
         {/* Left Vertical Navigation Menu */}
         <div className="lg:col-span-4 xl:col-span-3 bg-card rounded-2xl border border-border p-2 sm:p-2.5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
           {TAB_ITEMS.map((tab) => {
-            const Icon = tab.icon
-            const isActive = activeTab === tab.id
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-start gap-3 sm:gap-3.5 p-3 sm:p-3.5 rounded-xl border-l-4 transition-all text-left cursor-pointer ${isActive
-                    ? 'bg-muted text-foreground border-primary shadow-xs font-semibold'
-                    : 'border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                  }`}
+                className={`w-full flex items-start gap-3 sm:gap-3.5 p-3 sm:p-3.5 rounded-xl border-l-4 transition-all text-left cursor-pointer ${
+                  isActive
+                    ? "bg-muted text-foreground border-primary shadow-xs font-semibold"
+                    : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
               >
                 <Icon
-                  className={`h-5 w-5 mt-0.5 shrink-0 ${isActive ? 'text-primary' : 'text-muted-foreground'
-                    }`}
+                  className={`h-5 w-5 mt-0.5 shrink-0 ${
+                    isActive ? "text-primary" : "text-muted-foreground"
+                  }`}
                 />
                 <div className="min-w-0">
                   <p
-                    className={`text-sm font-semibold leading-snug truncate ${isActive ? 'text-foreground font-bold' : 'text-muted-foreground'
-                      }`}
+                    className={`text-sm font-semibold leading-snug truncate ${
+                      isActive
+                        ? "text-foreground font-bold"
+                        : "text-muted-foreground"
+                    }`}
                   >
                     {tab.title}
                   </p>
@@ -170,24 +302,23 @@ export default function Settings() {
                   </p>
                 </div>
               </button>
-            )
+            );
           })}
         </div>
 
         {/* Right Configuration View Viewport */}
         <div className="lg:col-span-8 xl:col-span-9 space-y-6">
-          {/* TAB 1: SOCIAL & CONTACT INFO */}
-          {activeTab === 'social' && (
+          {/* TAB 1: CONTACT INFO */}
+          {activeTab === "contact" && (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Contact Points Card */}
-                <Card className="rounded-2xl border-border shadow-sm">
-                  <CardHeader className="py-4 px-6 border-b border-border/60">
-                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                      <span>#</span> CONTACT POINTS
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-6 space-y-5">
+              <Card className="rounded-2xl border-border shadow-sm">
+                <CardHeader className="py-4 px-6 border-b border-border/60">
+                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                    <Phone className="h-3.5 w-3.5" /> CONTACT POINTS
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6 space-y-5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div className="space-y-2">
                       <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                         STORE EMAIL ADDRESS
@@ -195,10 +326,18 @@ export default function Settings() {
                       <div className="relative">
                         <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={contactInfo.email}
+                          type="email"
+                          value={settingsForm.contactInfo.email}
                           onChange={(e) =>
-                            setContactInfo({ ...contactInfo, email: e.target.value })
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              contactInfo: {
+                                ...prev.contactInfo,
+                                email: e.target.value,
+                              },
+                            }))
                           }
+                          placeholder="e.g. contact@baha.in"
                           className="pl-9 h-10 bg-background"
                         />
                       </div>
@@ -211,10 +350,18 @@ export default function Settings() {
                       <div className="relative">
                         <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={contactInfo.phone}
+                          type="tel"
+                          value={settingsForm.contactInfo.phone}
                           onChange={(e) =>
-                            setContactInfo({ ...contactInfo, phone: e.target.value })
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              contactInfo: {
+                                ...prev.contactInfo,
+                                phone: e.target.value,
+                              },
+                            }))
                           }
+                          placeholder="e.g. +911234567890"
                           className="pl-9 h-10 bg-background"
                         />
                       </div>
@@ -227,41 +374,77 @@ export default function Settings() {
                       <div className="relative">
                         <MessageSquare className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={contactInfo.whatsapp}
+                          value={settingsForm.contactInfo.whatsapp}
                           onChange={(e) =>
-                            setContactInfo({ ...contactInfo, whatsapp: e.target.value })
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              contactInfo: {
+                                ...prev.contactInfo,
+                                whatsapp: e.target.value,
+                              },
+                            }))
                           }
+                          placeholder="e.g. +910987654321"
                           className="pl-9 h-10 bg-background"
                         />
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
 
-                {/* Social Media Handles Card */}
-                <Card className="rounded-2xl border-border shadow-sm">
-                  <CardHeader className="py-4 px-6 border-b border-border/60">
-                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                      <Globe className="h-3.5 w-3.5" /> SOCIAL MEDIA HANDLES
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-6 space-y-4">
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                        INSTAGRAM PAGE URL
+                        STORE PHYSICAL ADDRESS
                       </label>
                       <div className="relative">
-                        <Share2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                        <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={contactInfo.instagram}
+                          value={settingsForm.contactInfo.address}
                           onChange={(e) =>
-                            setContactInfo({ ...contactInfo, instagram: e.target.value })
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              contactInfo: {
+                                ...prev.contactInfo,
+                                address: e.target.value,
+                              },
+                            }))
                           }
-                          className="pl-9 h-10 bg-background text-xs font-mono"
+                          placeholder="e.g. 23 jump street, New York, USA, 120034"
+                          className="pl-9 h-10 bg-background"
                         />
                       </div>
                     </div>
+                  </div>
+                </CardContent>
+              </Card>
 
+              {/* Bottom Action Bar */}
+              <div className="flex items-center justify-between pt-2">
+                <Button
+                  disabled={settingsVar.status === "loading"}
+                  onClick={handleSaveContact}
+                  className="font-semibold text-xs px-5 py-2.5 rounded-xl gap-2 shadow-md ml-auto"
+                >
+                  {settingsVar.status === "loading" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save Contact Details
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: SOCIAL INFO */}
+          {activeTab === "social" && (
+            <div className="space-y-6">
+              <Card className="rounded-2xl border-border shadow-sm">
+                <CardHeader className="py-4 px-6 border-b border-border/60">
+                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                    <Share2 className="h-3.5 w-3.5" /> SOCIAL MEDIA HANDLES
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                         FACEBOOK PAGE URL
@@ -269,10 +452,40 @@ export default function Settings() {
                       <div className="relative">
                         <Share2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={contactInfo.facebook}
+                          value={settingsForm.socialLinks.facebook}
                           onChange={(e) =>
-                            setContactInfo({ ...contactInfo, facebook: e.target.value })
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              socialLinks: {
+                                ...prev.socialLinks,
+                                facebook: e.target.value,
+                              },
+                            }))
                           }
+                          placeholder="https://facebook.com/"
+                          className="pl-9 h-10 bg-background text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                        INSTAGRAM PAGE URL
+                      </label>
+                      <div className="relative">
+                        <Share2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          value={settingsForm.socialLinks.instagram}
+                          onChange={(e) =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              socialLinks: {
+                                ...prev.socialLinks,
+                                instagram: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="https://instagram.com/hello"
                           className="pl-9 h-10 bg-background text-xs font-mono"
                         />
                       </div>
@@ -285,10 +498,17 @@ export default function Settings() {
                       <div className="relative">
                         <Share2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={contactInfo.twitter}
+                          value={settingsForm.socialLinks.twitter}
                           onChange={(e) =>
-                            setContactInfo({ ...contactInfo, twitter: e.target.value })
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              socialLinks: {
+                                ...prev.socialLinks,
+                                twitter: e.target.value,
+                              },
+                            }))
                           }
+                          placeholder="https://x.com/"
                           className="pl-9 h-10 bg-background text-xs font-mono"
                         />
                       </div>
@@ -301,45 +521,52 @@ export default function Settings() {
                       <div className="relative">
                         <Tv className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={contactInfo.youtube}
+                          value={settingsForm.socialLinks.youtube || ""}
                           onChange={(e) =>
-                            setContactInfo({ ...contactInfo, youtube: e.target.value })
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              socialLinks: {
+                                ...prev.socialLinks,
+                                youtube: e.target.value,
+                              },
+                            }))
                           }
+                          placeholder="https://youtube.com/"
                           className="pl-9 h-10 bg-background text-xs font-mono"
                         />
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              </div>
+                  </div>
+                </CardContent>
+              </Card>
 
               {/* Bottom Action Bar */}
               <div className="flex items-center justify-between pt-2">
-                {saveSuccess ? (
-                  <span className="text-xs font-semibold text-emerald-600 animate-in fade-in">
-                    ✓ {saveSuccess}
-                  </span>
-                ) : (
-                  <span />
-                )}
                 <Button
-                  onClick={() => triggerSaveSuccess('Contact & Social details saved successfully!')}
+                  disabled={settingsVar.status === "loading"}
+                  onClick={handleSaveSocial}
                   className="font-semibold text-xs px-5 py-2.5 rounded-xl gap-2 shadow-md ml-auto"
                 >
-                  <Save className="h-4 w-4" /> Save Contact & Social Details
+                  {settingsVar.status === "loading" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save Social Details
                 </Button>
               </div>
             </div>
           )}
 
           {/* TAB 3: DELIVERY CHARGES & COD */}
-          {activeTab === 'delivery' && (
+          {activeTab === "delivery" && (
             <div className="space-y-6">
               {/* Card 1: Prepaid */}
               <Card className="rounded-2xl border-border shadow-sm">
                 <CardHeader className="py-4 px-6 border-b border-border/60">
                   <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                    <DollarSign className="h-3.5 w-3.5" /> PREPAID ORDER DELIVERY CHARGES
+                    <DollarSign className="h-3.5 w-3.5" /> PREPAID ORDER
+                    DELIVERY CHARGES
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -349,9 +576,17 @@ export default function Settings() {
                         PREPAID DELIVERY FEE (₹)
                       </label>
                       <Input
-                        value={deliverySetup.prepaidFee}
+                        type="number"
+                        min="0"
+                        value={settingsForm.paymentInfo.prepaidDeliveryFee}
                         onChange={(e) =>
-                          setDeliverySetup({ ...deliverySetup, prepaidFee: e.target.value })
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            paymentInfo: {
+                              ...prev.paymentInfo,
+                              prepaidDeliveryFee: Number(e.target.value),
+                            },
+                          }))
                         }
                         className="h-10 bg-background font-mono"
                       />
@@ -362,12 +597,17 @@ export default function Settings() {
                         FREE DELIVERY THRESHOLD FOR PREPAID (₹)
                       </label>
                       <Input
-                        value={deliverySetup.prepaidFreeThreshold}
+                        type="number"
+                        min="0"
+                        value={settingsForm.paymentInfo.freePrepaidDeliveryOn}
                         onChange={(e) =>
-                          setDeliverySetup({
-                            ...deliverySetup,
-                            prepaidFreeThreshold: e.target.value,
-                          })
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            paymentInfo: {
+                              ...prev.paymentInfo,
+                              freePrepaidDeliveryOn: Number(e.target.value),
+                            },
+                          }))
                         }
                         className="h-10 bg-background font-mono"
                       />
@@ -383,7 +623,8 @@ export default function Settings() {
               <Card className="rounded-2xl border-border shadow-sm">
                 <CardHeader className="py-4 px-6 border-b border-border/60">
                   <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                    <PackageCheck className="h-3.5 w-3.5" /> CASH ON DELIVERY (COD) SETTINGS
+                    <PackageCheck className="h-3.5 w-3.5" /> CASH ON DELIVERY
+                    (COD) SETTINGS
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -393,9 +634,17 @@ export default function Settings() {
                         COD DELIVERY FEE (₹)
                       </label>
                       <Input
-                        value={deliverySetup.codFee}
+                        type="number"
+                        min="0"
+                        value={settingsForm.paymentInfo.codDeliveryFee}
                         onChange={(e) =>
-                          setDeliverySetup({ ...deliverySetup, codFee: e.target.value })
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            paymentInfo: {
+                              ...prev.paymentInfo,
+                              codDeliveryFee: Number(e.target.value),
+                            },
+                          }))
                         }
                         className="h-10 bg-background font-mono"
                       />
@@ -406,12 +655,17 @@ export default function Settings() {
                         FREE DELIVERY THRESHOLD FOR COD (₹)
                       </label>
                       <Input
-                        value={deliverySetup.codFreeThreshold}
+                        type="number"
+                        min="0"
+                        value={settingsForm.paymentInfo.freeCodDeliveryOn}
                         onChange={(e) =>
-                          setDeliverySetup({
-                            ...deliverySetup,
-                            codFreeThreshold: e.target.value,
-                          })
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            paymentInfo: {
+                              ...prev.paymentInfo,
+                              freeCodDeliveryOn: Number(e.target.value),
+                            },
+                          }))
                         }
                         className="h-10 bg-background font-mono"
                       />
@@ -422,170 +676,108 @@ export default function Settings() {
 
                     <div className="space-y-2">
                       <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                        MAX ALLOWED COD AMOUNT (₹)
+                        MAX FREE COD DELIVERY THRESHOLD (₹)
                       </label>
                       <Input
-                        value={deliverySetup.maxCodAmount}
+                        type="number"
+                        min="0"
+                        value={settingsForm.paymentInfo.maxFreeCodDeliveryOn}
                         onChange={(e) =>
-                          setDeliverySetup({
-                            ...deliverySetup,
-                            maxCodAmount: e.target.value,
-                          })
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            paymentInfo: {
+                              ...prev.paymentInfo,
+                              maxFreeCodDeliveryOn: Number(e.target.value),
+                            },
+                          }))
                         }
                         className="h-10 bg-background font-mono"
                       />
                       <p className="text-[11px] text-muted-foreground">
-                        Disable COD for orders above this value.
+                        Orders above this amount will not qualify for free COD.
                       </p>
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Card 3: Partial Payment Rules */}
-              <Card className="rounded-2xl border-border shadow-sm">
-                <CardHeader className="py-4 px-6 border-b border-border/60 flex flex-row items-center justify-between">
-                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                    <Percent className="h-3.5 w-3.5" /> COD PARTIAL PAYMENT RULES
-                  </CardTitle>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={deliverySetup.partialCodRequired}
-                      onCheckedChange={(checked) =>
-                        setDeliverySetup({ ...deliverySetup, partialCodRequired: checked })
-                      }
-                    />
-                    <span className="text-xs font-semibold">Required</span>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                        PARTIAL PAYMENT TYPE
-                      </label>
-                      <select
-                        value={deliverySetup.partialType}
-                        onChange={(e) =>
-                          setDeliverySetup({ ...deliverySetup, partialType: e.target.value })
-                        }
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      >
-                        <option value="Fixed Amount (₹)">Fixed Amount (₹)</option>
-                        <option value="Percentage (%)">Percentage (%)</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                        PARTIAL VALUE (₹)
-                      </label>
-                      <Input
-                        value={deliverySetup.partialValue}
-                        onChange={(e) =>
-                          setDeliverySetup({
-                            ...deliverySetup,
-                            partialValue: e.target.value,
-                          })
-                        }
-                        className="h-10 bg-background font-mono"
-                      />
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground pt-1">
-                    Partial COD requires users to pay a small token fee online to prevent invalid orders. The remaining amount will be paid during physical delivery.
-                  </p>
-                </CardContent>
-              </Card>
-
               {/* Action Bar */}
               <div className="flex items-center justify-between pt-2">
-                {saveSuccess ? (
-                  <span className="text-xs font-semibold text-emerald-600 animate-in fade-in">
-                    ✓ {saveSuccess}
-                  </span>
-                ) : (
-                  <span />
-                )}
                 <Button
-                  onClick={() => triggerSaveSuccess('Delivery & COD settings saved!')}
+                  disabled={settingsVar.status === "loading"}
+                  onClick={handleSaveDelivery}
                   className="font-semibold text-xs px-5 py-2.5 rounded-xl gap-2 shadow-md ml-auto"
                 >
-                  <Save className="h-4 w-4" /> Save Delivery Settings
+                  {settingsVar.status === "loading" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save Delivery Settings
                 </Button>
               </div>
             </div>
           )}
 
           {/* POLICY TABS: PRIVACY, TERMS, SHIPPING, REFUND */}
-          {(activeTab === 'privacy' ||
-            activeTab === 'terms' ||
-            activeTab === 'shipping' ||
-            activeTab === 'refund') && (
-              <div className="space-y-6">
-                <Card className="rounded-2xl border-border shadow-sm">
-                  <CardHeader className="py-4 px-6 border-b border-border/60">
-                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      {activeTab === 'privacy' && 'PRIVACY POLICY'}
-                      {activeTab === 'terms' && 'TERMS & CONDITIONS'}
-                      {activeTab === 'shipping' && 'SHIPPING & DELIVERY POLICY'}
-                      {activeTab === 'refund' && 'RETURN & REFUND POLICY'}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-6 space-y-4">
-                    <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
-                      {activeTab === 'privacy' && 'PRIVACY POLICY CONTENT'}
-                      {activeTab === 'terms' && 'TERMS & CONDITIONS CONTENT'}
-                      {activeTab === 'shipping' && 'SHIPPING POLICY CONTENT'}
-                      {activeTab === 'refund' && 'RETURN & REFUND POLICY CONTENT'}
-                    </label>
+          {(activeTab === "privacy" ||
+            activeTab === "terms" ||
+            activeTab === "shipping" ||
+            activeTab === "refund") && (
+            <div className="space-y-6">
+              <Card className="rounded-2xl border-border shadow-sm">
+                <CardHeader className="py-4 px-6 border-b border-border/60">
+                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {activeTab === "privacy" && "PRIVACY POLICY"}
+                    {activeTab === "terms" && "TERMS & CONDITIONS"}
+                    {activeTab === "shipping" && "SHIPPING & DELIVERY POLICY"}
+                    {activeTab === "refund" && "RETURN & REFUND POLICY"}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6 space-y-4">
+                  <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                    {activeTab === "privacy" && "PRIVACY POLICY CONTENT"}
+                    {activeTab === "terms" && "TERMS & CONDITIONS CONTENT"}
+                    {activeTab === "shipping" && "SHIPPING POLICY CONTENT"}
+                    {activeTab === "refund" && "RETURN & REFUND POLICY CONTENT"}
+                  </label>
 
-                    {/* Rich Text Editor */}
-                    <RichTextEditor
-                      value={policies[activeTab]}
-                      onChange={(val) => setPolicies({ ...policies, [activeTab]: val })}
-                      placeholder="Type policy details here..."
-                      minHeight="260px"
-                    />
+                  {/* Rich Text Editor */}
+                  <RichEditor
+                    key={activeTab}
+                    value={getPolicyValue(activeTab)}
+                    onChange={handlePolicyChange}
+                    placeholder="Type policy details here..."
+                    minHeight="260px"
+                  />
 
-                    <p className="text-[11px] text-muted-foreground pt-1">
-                      State return windows (e.g., 7 days), product eligibility (opened vs unopened), shipping fees, and payment channels.
-                    </p>
-                  </CardContent>
-                </Card>
+                  <p className="text-[11px] text-muted-foreground pt-1">
+                    State return windows (e.g., 7 days), product eligibility
+                    (opened vs unopened), shipping fees, and payment channels.
+                  </p>
+                </CardContent>
+              </Card>
 
-                {/* Action Bar */}
-                <div className="flex items-center justify-between pt-2">
-                  {saveSuccess ? (
-                    <span className="text-xs font-semibold text-emerald-600 animate-in fade-in">
-                      ✓ {saveSuccess}
-                    </span>
+              {/* Action Bar */}
+              <div className="flex items-center justify-between pt-2">
+                <Button
+                  disabled={settingsVar.status === "loading"}
+                  onClick={handleSavePolicy}
+                  className="font-semibold text-xs px-5 py-2.5 rounded-xl gap-2 shadow-md ml-auto"
+                >
+                  {settingsVar.status === "loading" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <span />
+                    <Save className="h-4 w-4" />
                   )}
-                  <Button
-                    onClick={() =>
-                      triggerSaveSuccess(
-                        `${activeTab === 'privacy'
-                          ? 'Privacy Policy'
-                          : activeTab === 'terms'
-                            ? 'Terms & Conditions'
-                            : activeTab === 'shipping'
-                              ? 'Shipping Policy'
-                              : 'Return & Refund Policy'
-                        } updated successfully!`
-                      )
-                    }
-                    className="font-semibold text-xs px-5 py-2.5 rounded-xl gap-2 shadow-md ml-auto"
-                  >
-                    <Save className="h-4 w-4" /> Save Policy
-                  </Button>
-                </div>
+                  Save Policy
+                </Button>
               </div>
-            )}
+            </div>
+          )}
         </div>
       </div>
     </div>
-  )
+  );
 }

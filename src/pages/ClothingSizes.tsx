@@ -1,23 +1,26 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from "react";
+import InfiniteScroll from "react-infinite-scroll-component";
 import {
   Ruler,
   Plus,
   Search,
   SquarePen,
   Trash2,
-  CheckCircle2,
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
   Info,
   Calendar,
-  Layers,
-  Filter,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Card, CardContent } from '@/components/ui/card'
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -25,271 +28,249 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog'
-
-export interface ClothingSize {
-  id: string
-  name: string
-  minAge: number
-  maxAge: number
-  description: string
-  status: 'Active' | 'Inactive'
-  createdAt: string
-}
-
-const INITIAL_SIZES: ClothingSize[] = [
-  {
-    id: 'size-1',
-    name: '0-3M',
-    minAge: 0,
-    maxAge: 0.25,
-    description: 'Newborn to 3 months infants',
-    status: 'Active',
-    createdAt: '2026-01-15',
-  },
-  {
-    id: 'size-2',
-    name: '3-6M',
-    minAge: 0.25,
-    maxAge: 0.5,
-    description: '3 to 6 months babies',
-    status: 'Active',
-    createdAt: '2026-01-15',
-  },
-  {
-    id: 'size-3',
-    name: '6-12M',
-    minAge: 0.5,
-    maxAge: 1,
-    description: '6 to 12 months infants',
-    status: 'Active',
-    createdAt: '2026-01-15',
-  },
-  {
-    id: 'size-4',
-    name: '12-18M',
-    minAge: 1,
-    maxAge: 1.5,
-    description: '12 to 18 months toddlers',
-    status: 'Active',
-    createdAt: '2026-01-20',
-  },
-  {
-    id: 'size-5',
-    name: '2T',
-    minAge: 2,
-    maxAge: 3,
-    description: 'Toddlers aged 2 to 3 years',
-    status: 'Active',
-    createdAt: '2026-01-20',
-  },
-  {
-    id: 'size-6',
-    name: '3T',
-    minAge: 3,
-    maxAge: 4,
-    description: 'Toddlers aged 3 to 4 years',
-    status: 'Active',
-    createdAt: '2026-02-01',
-  },
-  {
-    id: 'size-7',
-    name: '4T',
-    minAge: 4,
-    maxAge: 5,
-    description: 'Toddlers aged 4 to 5 years',
-    status: 'Active',
-    createdAt: '2026-02-01',
-  },
-  {
-    id: 'size-8',
-    name: '5T',
-    minAge: 5,
-    maxAge: 6,
-    description: 'Kids aged 5 to 6 years',
-    status: 'Active',
-    createdAt: '2026-02-10',
-  },
-  {
-    id: 'size-9',
-    name: '6T',
-    minAge: 6,
-    maxAge: 7,
-    description: 'Kids aged 6 to 7 years',
-    status: 'Active',
-    createdAt: '2026-02-15',
-  },
-  {
-    id: 'size-10',
-    name: '7-8Y',
-    minAge: 7,
-    maxAge: 8,
-    description: 'Junior kids aged 7 to 8 years',
-    status: 'Active',
-    createdAt: '2026-02-20',
-  },
-  {
-    id: 'size-11',
-    name: '9-10Y',
-    minAge: 9,
-    maxAge: 10,
-    description: 'Older kids aged 9 to 10 years',
-    status: 'Inactive',
-    createdAt: '2026-03-01',
-  },
-]
+} from "@/components/ui/dialog";
+import { useDispatch, useSelector } from "react-redux";
+import type { AppDispatch, RootState } from "@/store/store";
+import {
+  addSize,
+  deleteSize,
+  getAllSize,
+  toogleAddModal,
+  updateSize,
+  type SIZE,
+} from "@/store/sizeSlice";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { warningHandler } from "@/shared/_helper/responseHelper";
+import { formatDataString } from "@/lib/utils";
 
 export default function ClothingSizes() {
-  const [sizes, setSizes] = useState<ClothingSize[]>(INITIAL_SIZES)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Active' | 'Inactive'>('All')
+  const sizesVar = useSelector((state: RootState) => state.size);
+  const dispatch = useDispatch<AppDispatch>();
 
-  // Pagination State
-  const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPage = 8
+  // Ref
+  const searchTimeoutRef = useRef<any>(null);
 
   // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [editingSize, setEditingSize] = useState<ClothingSize | null>(null)
+  const [editingSize, setEditingSize] = useState<SIZE | null>(null);
 
-  // Form State
-  const [formName, setFormName] = useState('')
-  const [formMinAge, setFormMinAge] = useState<string>('')
-  const [formMaxAge, setFormMaxAge] = useState<string>('')
-  const [formDescription, setFormDescription] = useState('')
-  const [formStatus, setFormStatus] = useState<'Active' | 'Inactive' | ''>('')
-  const [formError, setFormError] = useState<string | null>(null)
+  // Form state
+  const [formData, setFormData] = useState({
+    name: "",
+    minAge: "",
+    maxAge: "",
+    ageUnit: "year",
+    description: "",
+    status: "active",
+  });
 
-  // Delete State
-  const [deletingSize, setDeletingSize] = useState<ClothingSize | null>(null)
+  const [formVar, setFormVar] = useState({
+    keyword: "",
+    limit: 10,
+    offset: 0,
+    status: "all",
+  });
 
-  // Toast Notification State
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
-
-  const showNotification = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3000)
-  }
+  const [hasMore, setHasMore] = useState(true);
 
   // Open Modal for Add
   const handleOpenAddModal = () => {
-    setEditingSize(null)
-    setFormName('')
-    setFormMinAge('')
-    setFormMaxAge('')
-    setFormDescription('')
-    setFormStatus('')
-    setFormError(null)
-    setIsModalOpen(true)
-  }
+    setEditingSize(null);
+    setFormData({
+      name: "",
+      minAge: "",
+      maxAge: "",
+      ageUnit: "year",
+      description: "",
+      status: "active",
+    });
+    dispatch(toogleAddModal(true));
+  };
 
   // Open Modal for Edit
-  const handleOpenEditModal = (size: ClothingSize) => {
-    setEditingSize(size)
-    setFormName(size.name)
-    setFormMinAge(size.minAge.toString())
-    setFormMaxAge(size.maxAge.toString())
-    setFormDescription(size.description)
-    setFormStatus(size.status)
-    setFormError(null)
-    setIsModalOpen(true)
-  }
+  const handleOpenEditModal = (size: SIZE) => {
+    setEditingSize(size);
+    setFormData({
+      name: size.name,
+      minAge: size.minAge.toString(),
+      maxAge: size.maxAge.toString(),
+      ageUnit: size.ageUnit,
+      description: size.description || "",
+      status: size.status,
+    });
+    dispatch(toogleAddModal(true));
+  };
 
   // Format age for display
-  const formatAgeRange = (min: number, max: number) => {
-    if (min === max) return `${min} Year${min === 1 ? '' : 's'}`
-    return `${min} – ${max} Years`
-  }
+  const formatAgeRange = (min: number, max: number, ageUnit: string) => {
+    if (min === max) return `${min} ${ageUnit}`;
+    return `${min} – ${max} ${ageUnit}`;
+  };
+
+  // Handle input change
+  const handleInputChange = (name: keyof typeof formData, value: string) => {
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
 
   // Save (Create / Edit)
-  const handleSaveSize = (e: React.FormEvent) => {
-    e.preventDefault()
-    setFormError(null)
+  const handleSaveSize = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-    if (!formName.trim()) {
-      setFormError('Please enter a size name.')
-      return
+    if (!formData.name.trim()) {
+      warningHandler("Please enter a size name.");
+      return;
     }
 
-    const minNum = parseFloat(formMinAge)
-    const maxNum = parseFloat(formMaxAge)
+    const minNum = parseFloat(formData.minAge);
+    const maxNum = parseFloat(formData.maxAge);
 
     if (isNaN(minNum) || minNum < 0) {
-      setFormError('Minimum age must be a valid number (0 or greater).')
-      return
+      warningHandler("Minimum age must be a valid number (0 or greater).");
+      return;
     }
 
     if (isNaN(maxNum) || maxNum < 0) {
-      setFormError('Maximum age must be a valid number (0 or greater).')
-      return
+      warningHandler("Maximum age must be a valid number (0 or greater).");
+      return;
     }
 
     if (maxNum < minNum) {
-      setFormError('Maximum age cannot be lower than Minimum age.')
-      return
+      warningHandler("Maximum age cannot be lower than Minimum age.");
+      return;
     }
 
-    const selectedStatus: 'Active' | 'Inactive' = (formStatus as 'Active' | 'Inactive') || 'Active'
-
-    const todayStr = new Date().toISOString().split('T')[0]
+    const selectedStatus: SIZE["status"] = formData.status || "active";
 
     if (editingSize) {
-      setSizes((prev) =>
-        prev.map((item) =>
-          item.id === editingSize.id
-            ? {
-                ...item,
-                name: formName.trim(),
-                minAge: minNum,
-                maxAge: maxNum,
-                description: formDescription.trim(),
-                status: selectedStatus,
-              }
-            : item
-        )
-      )
-      showNotification(`Size "${formName.trim()}" updated successfully!`)
+      // Update
+      await dispatch(
+        updateSize(editingSize._id, {
+          name: formData.name.trim(),
+          minAge: minNum,
+          maxAge: maxNum,
+          ageUnit: formData.ageUnit,
+          description: formData.description.trim(),
+          status: selectedStatus,
+        }),
+      ).finally(() => {
+        setEditingSize(null);
+      });
     } else {
-      const newSize: ClothingSize = {
-        id: `size-${Date.now()}`,
-        name: formName.trim(),
-        minAge: minNum,
-        maxAge: maxNum,
-        description: formDescription.trim(),
-        status: selectedStatus,
-        createdAt: todayStr,
-      }
-      setSizes((prev) => [newSize, ...prev])
-      showNotification(`New size "${formName.trim()}" added successfully!`)
+      // Add
+      await dispatch(
+        addSize({
+          name: formData.name.trim(),
+          minAge: minNum,
+          maxAge: maxNum,
+          ageUnit: formData.ageUnit,
+          description: formData.description.trim(),
+          status: selectedStatus,
+        }),
+      );
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    dispatch(deleteSize(id));
+  };
+
+  // Infinite Scroll fetch more
+  const fetchMoreSizes = () => {
+    if (
+      sizesVar.status === "loading" ||
+      sizesVar.sizes.length >= sizesVar.total
+    )
+      return;
+
+    const newOffset = formVar.offset + formVar.limit;
+
+    dispatch(
+      getAllSize(
+        formVar.keyword,
+        formVar.limit,
+        newOffset,
+        formVar.status === "all" ? "" : formVar.status,
+      ),
+    );
+
+    setFormVar((prev) => ({
+      ...prev,
+      offset: newOffset,
+    }));
+
+    if (newOffset + formVar.limit >= sizesVar.total) {
+      setHasMore(false);
+    }
+  };
+
+  useEffect(() => {
+    if (sizesVar.sizes.length >= sizesVar.total && sizesVar.total > 0) {
+      setHasMore(false);
+    } else {
+      setHasMore(true);
+    }
+  }, [sizesVar.sizes.length, sizesVar.total]);
+
+  // Handle search sizes
+  const handleSearch = (searchTerm: string) => {
+    setFormVar((prev) => ({
+      ...prev,
+      keyword: searchTerm,
+      offset: 0,
+    }));
+
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
     }
 
-    setIsModalOpen(false)
-  }
+    searchTimeoutRef.current = setTimeout(() => {
+      dispatch(
+        getAllSize(
+          searchTerm,
+          formVar.limit,
+          0,
+          formVar.status === "all" ? "" : formVar.status,
+        ),
+      );
+    }, 500);
+  };
 
-  // Delete Handler
-  const handleConfirmDelete = () => {
-    if (!deletingSize) return
-    setSizes((prev) => prev.filter((item) => item.id !== deletingSize.id))
-    showNotification(`Size "${deletingSize.name}" deleted successfully!`)
-    setDeletingSize(null)
-  }
+  // Handle status change
+  const handleStatusChange = (status: string) => {
+    setFormVar((prev) => ({
+      ...prev,
+      status: status,
+      offset: 0,
+    }));
+    dispatch(
+      getAllSize(
+        formVar.keyword,
+        formVar.limit,
+        0,
+        status === "all" ? "" : status,
+      ),
+    );
+  };
 
-  // Filtered List
-  const filteredSizes = sizes.filter((size) => {
-    const matchesSearch =
-      size.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      size.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      `${size.minAge}-${size.maxAge}`.includes(searchQuery)
-    const matchesStatus = statusFilter === 'All' || size.status === statusFilter
-    return matchesSearch && matchesStatus
-  })
-
-  // Pagination Logic
-  const totalPages = Math.ceil(filteredSizes.length / itemsPerPage) || 1
-  const paginatedSizes = filteredSizes.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  )
+  useEffect(() => {
+    dispatch(
+      getAllSize(
+        formVar.keyword,
+        formVar.limit,
+        formVar.offset,
+        formVar.status === "all" ? "" : formVar.status,
+      ),
+    );
+  }, []);
 
   return (
     <div className="space-y-6 md:space-y-8 w-full font-sans pb-16">
@@ -318,108 +299,55 @@ export default function ClothingSizes() {
         </Button>
       </div>
 
-      {/* Notification Toast */}
-      {toastMessage && (
-        <div className="flex items-center gap-2 bg-muted border border-border text-foreground text-xs px-4 py-3 rounded-xl shadow-xs animate-in fade-in">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
-          <span className="font-semibold">{toastMessage}</span>
-        </div>
-      )}
+      {/* Main Sizes Card */}
+      <Card className="rounded-3xl border border-border shadow-xs overflow-hidden bg-card">
+        {/* Search & Filter Toolbar */}
+        <div className="p-4 sm:p-6 border-b border-border space-y-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Search size name, age range, description..."
+                value={formVar.keyword}
+                onChange={(e) => handleSearch(e.target.value)}
+                className="pl-10 h-10 bg-background text-xs placeholder:text-muted-foreground/40 font-semibold rounded-xl border-border shadow-2xs"
+              />
+            </div>
 
-      {/* Quick Stats Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-card p-4 rounded-2xl border border-border flex items-center gap-4 shadow-xs">
-          <div className="p-3 rounded-xl bg-muted text-foreground">
-            <Ruler className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total Sizes</p>
-            <p className="text-xl font-extrabold text-foreground">{sizes.length}</p>
-          </div>
-        </div>
-
-        <div className="bg-card p-4 rounded-2xl border border-border flex items-center gap-4 shadow-xs">
-          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Active Sizes</p>
-            <p className="text-xl font-extrabold text-foreground">
-              {sizes.filter((s) => s.status === 'Active').length}
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-card p-4 rounded-2xl border border-border flex items-center gap-4 shadow-xs">
-          <div className="p-3 rounded-xl bg-amber-500/10 text-amber-600">
-            <Layers className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Inactive Sizes</p>
-            <p className="text-xl font-extrabold text-foreground">
-              {sizes.filter((s) => s.status === 'Inactive').length}
-            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Status Filter */}
+              <select
+                value={formVar.status}
+                onChange={(e) => handleStatusChange(e.target.value)}
+                className="h-10 px-3.5 rounded-xl border border-input bg-background text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring text-foreground cursor-pointer shadow-2xs"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-card p-4 rounded-2xl border border-border shadow-xs">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Search size name, age range, description..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setCurrentPage(1)
-            }}
-            className="pl-10 h-10 bg-background text-xs placeholder:text-muted-foreground/40"
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[11px] font-bold uppercase tracking-wider mr-1 flex items-center gap-1 text-muted-foreground">
-            <Filter className="h-3 w-3" /> Status:
-          </span>
-          {(['All', 'Active', 'Inactive'] as const).map((st) => (
-            <button
-              key={st}
-              onClick={() => {
-                setStatusFilter(st)
-                setCurrentPage(1)
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                statusFilter === st
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Sizes Table Card */}
-      <Card className="rounded-2xl border-border overflow-hidden shadow-xs">
         <CardContent className="p-0">
-          {paginatedSizes.length === 0 ? (
+          {sizesVar.sizes.length === 0 ? (
             <div className="p-12 text-center space-y-3">
               <div className="p-3.5 rounded-full bg-muted text-muted-foreground w-fit mx-auto">
                 <Ruler className="h-8 w-8" />
               </div>
-              <h3 className="text-sm font-bold text-foreground">No sizes found</h3>
+              <h3 className="text-sm font-bold text-foreground">
+                No sizes found
+              </h3>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                {searchQuery || statusFilter !== 'All'
-                  ? 'Try adjusting your search criteria or status filter.'
-                  : 'Get started by creating your first clothing size for kids.'}
+                {formVar.keyword || formVar.status !== "all"
+                  ? "Try adjusting your search criteria or status filter."
+                  : "Get started by creating your first clothing size specification."}
               </p>
-              {!searchQuery && statusFilter === 'All' && (
+              {!formVar.keyword && formVar.status === "all" && (
                 <Button
                   onClick={handleOpenAddModal}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-4 py-2 mt-2"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-4 py-2 mt-2 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add Size
                 </Button>
@@ -427,228 +355,275 @@ export default function ClothingSizes() {
             </div>
           ) : (
             <>
-              {/* Mobile & Tablet Card Layout (< lg screens) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 xl:hidden">
-                {paginatedSizes.map((size) => (
-                  <div
-                    key={size.id}
-                    className="p-4 rounded-xl border border-border bg-card hover:border-border/80 transition-all shadow-xs flex flex-col justify-between space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center font-extrabold text-foreground text-xs border border-border/60">
-                          {size.name}
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-foreground">
-                            {formatAgeRange(size.minAge, size.maxAge)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          size.status === 'Active'
-                            ? 'bg-emerald-500/15 text-emerald-600'
-                            : 'bg-muted text-muted-foreground'
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            size.status === 'Active' ? 'bg-emerald-500' : 'bg-muted-foreground'
-                          }`}
-                        />
-                        {size.status}
-                      </span>
+              {/* ========================================= */}
+              {/* Mobile & Tablet */}
+              {/* ========================================= */}
+              <div
+                id="sizes-mobile-list"
+                className="xl:hidden max-h-[600px] overflow-y-auto"
+              >
+                <InfiniteScroll
+                  dataLength={sizesVar.sizes.length}
+                  next={fetchMoreSizes}
+                  hasMore={hasMore}
+                  loader={
+                    <div className="py-4 text-center text-xs text-muted-foreground font-medium">
+                      Loading more sizes...
                     </div>
-
-                    {size.description && (
-                      <p className="text-xs text-muted-foreground line-clamp-2 bg-muted/30 p-2 rounded-lg">
-                        {size.description}
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-between pt-2 border-t border-border/60 text-xs">
-                      <div className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
-                        <Calendar className="h-3 w-3" />
-                        {size.createdAt}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() => handleOpenEditModal(size)}
-                          className="h-8 w-8 text-amber-400 border-border hover:bg-amber-500/10 cursor-pointer"
-                          title="Edit"
-                        >
-                          <SquarePen className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() => setDeletingSize(size)}
-                          className="h-8 w-8 text-rose-500 border-border hover:bg-rose-500/10 cursor-pointer"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                  }
+                  endMessage={
+                    <div className="py-4 text-center text-xs text-muted-foreground font-medium">
+                      Showing all {sizesVar.sizes.length} of {sizesVar.total} sizes
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Desktop Table View (lg+ screens) */}
-              <div className="hidden xl:block overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-[11px] font-bold uppercase tracking-wider">
-                      <th className="py-3.5 px-5">Size Name</th>
-                      <th className="py-3.5 px-4">Age Range</th>
-                      <th className="py-3.5 px-4">Min Age</th>
-                      <th className="py-3.5 px-4">Max Age</th>
-                      <th className="py-3.5 px-4">Description</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-4">Created Date</th>
-                      <th className="py-3.5 px-5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border text-xs">
-                    {paginatedSizes.map((size) => (
-                      <tr
-                        key={size.id}
-                        className="hover:bg-muted/30 transition-colors group"
+                  }
+                  scrollableTarget="sizes-mobile-list"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+                    {sizesVar.sizes.map((size) => (
+                      <div
+                        key={size._id}
+                        className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs hover:shadow-md hover:border-primary/20 transition-all flex flex-col p-4 justify-between space-y-3"
                       >
-                        {/* Size Name */}
-                        <td className="py-4 px-5">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5">
-             
-                            <span className="font-bold text-muted-foreground">{size.name}</span>
+                            <div className="h-9 w-9 rounded-xl bg-muted flex items-center justify-center font-extrabold text-xs border border-border/60">
+                              {size.name}
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold">
+                                {formatAgeRange(
+                                  size.minAge,
+                                  size.maxAge,
+                                  size.ageUnit,
+                                )}
+                              </p>
+                            </div>
                           </div>
-                        </td>
 
-                        {/* Age Range */}
-                        <td className="py-4 px-4 font-semibold text-muted-foreground">
-                          {formatAgeRange(size.minAge, size.maxAge)}
-                        </td>
-
-                        {/* Min Age */}
-                        <td className="py-4 px-4 font-medium text-muted-foreground">
-                          {size.minAge} {size.minAge === 1 ? 'Year' : 'Years'}
-                        </td>
-
-                        {/* Max Age */}
-                        <td className="py-4 px-4 font-medium text-muted-foreground">
-                          {size.maxAge} {size.maxAge === 1 ? 'Year' : 'Years'}
-                        </td>
-
-                        {/* Description */}
-                        <td className="py-4 px-4 text-muted-foreground max-w-xs truncate">
-                          {size.description || '—'}
-                        </td>
-
-                        {/* Status */}
-                        <td className="py-4 px-4">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                              size.status === 'Active'
-                                ? 'bg-emerald-500/15 text-emerald-600'
-                                : 'bg-muted text-muted-foreground'
-                            }`}
+                          <Badge
+                            variant={
+                              size.status?.toLowerCase() === "active"
+                                ? "success"
+                                : "secondary"
+                            }
+                            className="uppercase"
                           >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                size.status === 'Active' ? 'bg-emerald-500' : 'bg-muted-foreground'
-                              }`}
-                            />
                             {size.status}
+                          </Badge>
+                        </div>
+
+                        {size.description && (
+                          <p className="text-xs line-clamp-2 bg-muted/30 p-2 rounded-lg">
+                            {size.description}
+                          </p>
+                        )}
+
+                        <div className="pt-2 border-t border-border flex items-center justify-between text-xs mt-auto">
+                          <span className="text-[11px] flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />{" "}
+                            {formatDataString(size.createdAt || "")}
                           </span>
-                        </td>
 
-                        {/* Created Date */}
-                        <td className="py-4 px-4 text-muted-foreground font-mono text-[11px]">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            {size.createdAt}
-                          </div>
-                        </td>
-
-                        {/* Actions */}
-                        <td className="py-4 px-5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex items-center gap-1.5">
                             <Button
                               variant="outline"
                               size="icon"
                               onClick={() => handleOpenEditModal(size)}
-                              title="Edit"
                               className="h-8 w-8 text-amber-400 border-border hover:bg-amber-500/10 cursor-pointer"
+                              title="Edit"
                             >
                               <SquarePen className="h-3.5 w-3.5" />
                             </Button>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={() => setDeletingSize(size)}
-                              title="Delete"
-                              className="h-8 w-8 text-rose-500 border-border hover:bg-rose-500/10 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  title="Delete"
+                                  className="h-8 w-8 text-rose-500 border-border hover:bg-rose-500/10 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </AlertDialogTrigger>
+
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    Delete this Size?
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This action cannot be undone. This will
+                                    permanently delete this Size.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    className="bg-red-600 hover:bg-red-700"
+                                    onClick={() => handleDelete(size?._id)}
+                                  >
+                                    Yes, delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           </div>
-                        </td>
-                      </tr>
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                </InfiniteScroll>
+              </div>
+
+              {/* ========================================= */}
+              {/* Desktop */}
+              {/* ========================================= */}
+              <div
+                id="sizes-desktop-list"
+                className="hidden xl:block max-h-[600px] overflow-y-auto"
+              >
+                <InfiniteScroll
+                  dataLength={sizesVar.sizes.length}
+                  next={fetchMoreSizes}
+                  hasMore={hasMore}
+                  loader={
+                    <div className="py-4 text-center text-xs text-muted-foreground font-medium">
+                      Loading more sizes...
+                    </div>
+                  }
+                  endMessage={
+                    <div className="py-4 text-center text-xs text-muted-foreground font-medium">
+                      Showing all {sizesVar.sizes.length} of {sizesVar.total} sizes
+                    </div>
+                  }
+                  scrollableTarget="sizes-desktop-list"
+                >
+                  <Table className="w-full text-left border-collapse">
+                    <TableHeader>
+                      <TableRow className="border-b border-border bg-muted/50 text-muted-foreground uppercase font-semibold text-[10px] tracking-wider hover:bg-muted/50">
+                        <TableHead className="py-3.5 px-5">Size Name</TableHead>
+                        <TableHead className="py-3.5 px-4">Age Range</TableHead>
+                        <TableHead className="py-3.5 px-4">Min Age</TableHead>
+                        <TableHead className="py-3.5 px-4">Max Age</TableHead>
+                        <TableHead className="py-3.5 px-4">Description</TableHead>
+                        <TableHead className="py-3.5 px-4">Status</TableHead>
+                        <TableHead className="py-3.5 px-4">Created Date</TableHead>
+                        <TableHead className="py-3.5 px-5 text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="divide-y divide-border text-xs">
+                      {sizesVar.sizes.map((size) => (
+                        <TableRow
+                          key={size._id}
+                          className="hover:bg-muted/30 transition-colors group"
+                        >
+                          <TableCell className="py-4 px-5 font-bold">
+                            {size.name}
+                          </TableCell>
+                          <TableCell className="py-4 px-4 font-semibold">
+                            {formatAgeRange(
+                              size.minAge,
+                              size.maxAge,
+                              size.ageUnit,
+                            )}
+                          </TableCell>
+                          <TableCell className="py-4 px-4 font-medium">
+                            {size.minAge} {size.ageUnit}
+                          </TableCell>
+                          <TableCell className="py-4 px-4 font-medium">
+                            {size.maxAge} {size.ageUnit}
+                          </TableCell>
+                          <TableCell className="py-4 px-4 max-w-xs truncate">
+                            {size.description || "—"}
+                          </TableCell>
+                          <TableCell className="py-4 px-4">
+                            <Badge
+                              variant={
+                                size.status?.toLowerCase() === "active"
+                                  ? "success"
+                                  : "secondary"
+                              }
+                              className="uppercase"
+                            >
+                              {size.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="py-4 px-4 font-mono text-[11px]">
+                            {formatDataString(size.createdAt || "")}
+                          </TableCell>
+                          <TableCell className="py-4 px-5 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => handleOpenEditModal(size)}
+                                title="Edit"
+                                className="h-8 w-8 text-amber-400 border-border hover:bg-amber-500/10 cursor-pointer"
+                              >
+                                <SquarePen className="h-3.5 w-3.5" />
+                              </Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    size="icon"
+                                    title="Delete"
+                                    className="h-8 w-8 text-rose-500 border-border hover:bg-rose-500/10 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </AlertDialogTrigger>
+
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>
+                                      Delete this Size?
+                                    </AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This action cannot be undone. This will
+                                      permanently delete this Size.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      className="bg-red-600 hover:bg-red-700"
+                                      onClick={() => handleDelete(size?._id)}
+                                    >
+                                      Yes, delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </InfiniteScroll>
               </div>
             </>
-          )}
-
-          {/* Pagination Footer */}
-          {filteredSizes.length > 0 && (
-            <div className="p-4 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                Showing {Math.min((currentPage - 1) * itemsPerPage + 1, filteredSizes.length)} to{' '}
-                {Math.min(currentPage * itemsPerPage, filteredSizes.length)} of {filteredSizes.length} sizes
-              </span>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-                  className="h-8 text-xs rounded-lg px-3 cursor-pointer"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5 mr-1" /> Previous
-                </Button>
-                <span className="text-xs font-semibold px-2">
-                  Page {currentPage} of {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-                  className="h-8 text-xs rounded-lg px-3 cursor-pointer"
-                >
-                  Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
-                </Button>
-              </div>
-            </div>
           )}
         </CardContent>
       </Card>
 
       {/* Add / Edit Size Modal Dialog */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={sizesVar.isAddModalOpen}
+        onOpenChange={(open) => {
+          dispatch(toogleAddModal(open));
+          setEditingSize(null);
+        }}
+      >
         <DialogContent className="sm:max-w-[480px] rounded-2xl">
           <form onSubmit={handleSaveSize}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base font-bold">
                 <Ruler className="h-5 w-5 text-foreground" />
-                {editingSize ? 'Edit Clothing Size' : 'Add New Clothing Size'}
+                {editingSize ? "Edit Clothing Size" : "Add New Clothing Size"}
               </DialogTitle>
               <DialogDescription className="text-xs">
                 Enter size name, minimum/maximum age ranges, and status.
@@ -656,14 +631,6 @@ export default function ClothingSizes() {
             </DialogHeader>
 
             <div className="space-y-4 py-4">
-              {/* Form Error Banner */}
-              {formError && (
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs font-semibold">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
               {/* Size Name */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
@@ -671,26 +638,28 @@ export default function ClothingSizes() {
                 </label>
                 <Input
                   placeholder="e.g., 2-3 Years, 4-5 YRS, Newborn"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
+                  value={formData.name}
+                  onChange={(e) => handleInputChange("name", e.target.value)}
                   className="h-10 text-xs font-semibold text-foreground bg-background"
                   required
                 />
               </div>
 
-              {/* Age Range Inputs */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* Age Range & Unit Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    Minimum Age (Years) <span className="text-destructive">*</span>
+                    Min Age <span className="text-destructive">*</span>
                   </label>
                   <Input
                     type="number"
                     step="0.1"
                     min="0"
                     placeholder="e.g., 2"
-                    value={formMinAge}
-                    onChange={(e) => setFormMinAge(e.target.value)}
+                    value={formData.minAge}
+                    onChange={(e) =>
+                      handleInputChange("minAge", e.target.value)
+                    }
                     className="h-10 text-xs font-semibold text-foreground bg-background"
                     required
                   />
@@ -698,18 +667,37 @@ export default function ClothingSizes() {
 
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    Maximum Age (Years) <span className="text-destructive">*</span>
+                    Max Age <span className="text-destructive">*</span>
                   </label>
                   <Input
                     type="number"
                     step="0.1"
                     min="0"
                     placeholder="e.g., 3"
-                    value={formMaxAge}
-                    onChange={(e) => setFormMaxAge(e.target.value)}
+                    value={formData.maxAge}
+                    onChange={(e) =>
+                      handleInputChange("maxAge", e.target.value)
+                    }
                     className="h-10 text-xs font-semibold text-foreground bg-background"
                     required
                   />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    Age Unit <span className="text-destructive">*</span>
+                  </label>
+                  <select
+                    value={formData.ageUnit}
+                    onChange={(e) =>
+                      handleInputChange("ageUnit", e.target.value)
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-input bg-background text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring text-foreground cursor-pointer"
+                    required
+                  >
+                    <option value="month">Month</option>
+                    <option value="year">Year</option>
+                  </select>
                 </div>
               </div>
 
@@ -719,38 +707,33 @@ export default function ClothingSizes() {
                   Status <span className="text-destructive">*</span>
                 </label>
                 <select
-                  value={formStatus}
-                  onChange={(e) => setFormStatus(e.target.value as 'Active' | 'Inactive' | '')}
-                  className="w-full h-10 px-3 rounded-xl border border-input bg-background text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring text-foreground"
+                  value={formData.status}
+                  onChange={(e) => handleInputChange("status", e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-input bg-background text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring text-foreground cursor-pointer"
                   required
                 >
-                  <option value="" disabled>
-                    Select Status
-                  </option>
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
                 </select>
               </div>
 
               {/* Description */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                  Description <span className="text-muted-foreground font-normal">(Optional)</span>
+                  Description{" "}
+                  <span className="text-muted-foreground font-normal">
+                    (Optional)
+                  </span>
                 </label>
                 <textarea
                   placeholder="Optional details e.g., Toddlers aged 3 to 4 years..."
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
+                  value={formData.description}
+                  onChange={(e) =>
+                    handleInputChange("description", e.target.value)
+                  }
                   rows={3}
                   className="w-full p-3 rounded-xl border border-input bg-background text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring resize-y"
                 />
-              </div>
-
-              <div className="p-3 rounded-xl bg-muted/40 border border-border flex items-start gap-2 text-[11px] text-muted-foreground">
-                <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                <p>
-                  Sizes will be automatically displayed to customers on product detail pages when filtering by age group.
-                </p>
               </div>
             </div>
 
@@ -758,67 +741,26 @@ export default function ClothingSizes() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => dispatch(toogleAddModal(false))}
                 className="rounded-xl text-xs cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-5 cursor-pointer"
+                disabled={sizesVar.status === "loading"}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-5 cursor-pointer disabled:opacity-50"
               >
-                {editingSize ? 'Update Size' : 'Save Size'}
+                {sizesVar.status === "loading"
+                  ? "Saving..."
+                  : editingSize
+                    ? "Update Size"
+                    : "Save Size"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
-
-      {/* Delete Confirmation Modal */}
-      <Dialog open={Boolean(deletingSize)} onOpenChange={(open) => !open && setDeletingSize(null)}>
-        {deletingSize && (
-          <DialogContent className="sm:max-w-[420px] rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base font-bold text-destructive">
-                <AlertTriangle className="h-5 w-5" /> Delete Size
-              </DialogTitle>
-              <DialogDescription className="text-xs pt-1 text-muted-foreground">
-                Are you sure you want to delete this size? This action cannot be undone.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="p-4 rounded-xl bg-muted border border-border my-2 space-y-1">
-              <p className="text-xs font-bold text-foreground">
-                Size Name: <span className="font-extrabold text-foreground">{deletingSize.name}</span>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Age Range:{' '}
-                <span className="font-semibold text-foreground">
-                  {formatAgeRange(deletingSize.minAge, deletingSize.maxAge)}
-                </span>
-              </p>
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDeletingSize(null)}
-                className="rounded-full text-xs cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={handleConfirmDelete}
-                className="bg-destructive hover:bg-destructive/90 text-destructive-foreground font-semibold text-xs rounded-full px-5 cursor-pointer"
-              >
-                Delete
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </Dialog>
     </div>
-  )
+  );
 }
