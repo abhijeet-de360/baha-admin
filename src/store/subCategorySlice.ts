@@ -16,8 +16,10 @@ export interface SubCategoryItem {
   _id?: string;
   slug: string;
   name: string;
+  priority?: number;
   status?: "active" | "inactive";
   category: any;
+  image?: string | File;
   createdAt?: Date;
   updatedAt?: Date;
 }

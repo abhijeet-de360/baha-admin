@@ -74,8 +74,8 @@ export interface ProductFormData {
   slug: string;
   description: string;
   status: "active" | "inactive";
-  category: string;
-  subCategory: string;
+  category: string[];
+  subCategory: string[];
   fabric: string;
   careInstructions: string;
   sizeChart: string;
@@ -147,8 +147,8 @@ export default function AddProduct() {
     slug: "",
     description: "",
     status: "active",
-    category: "",
-    subCategory: "",
+    category: [],
+    subCategory: [],
     fabric: "",
     careInstructions: "",
     sizeChart: "",
@@ -396,8 +396,8 @@ export default function AddProduct() {
         warningHandler("Please enter a product title to proceed.");
         return false;
       }
-      if (!formData.category) {
-        warningHandler("Please select a product category to proceed.");
+      if (!formData.category || formData.category.length === 0) {
+        warningHandler("Please select at least one product category to proceed.");
         return false;
       }
       if (!formData.status) {
@@ -496,11 +496,11 @@ export default function AddProduct() {
     }, 300);
   };
 
-  // Filter subcategories based on chosen category
+  // Filter subcategories based on chosen categories
   const filteredSubCategories = subCategoryVar.subCategories.filter(
     (item) =>
-      !formData.category ||
-      String(item?.category?._id) === String(formData.category),
+      formData.category.length === 0 ||
+      formData.category.includes(String(item?.category?._id)),
   );
 
   // Totals for overview stats
@@ -513,11 +513,11 @@ export default function AddProduct() {
   const totalImages = variants.reduce((acc, v) => acc + v.images.length, 0);
 
   // Selected Category & Subcategory objects
-  const selectedCategoryObj = categoryVar.categories.find(
-    (c) => String(c._id) === String(formData.category),
+  const selectedCategoryObjs = categoryVar.categories.filter((c) =>
+    formData.category.includes(String(c._id)),
   );
-  const selectedSubCategoryObj = subCategoryVar.subCategories.find(
-    (sc) => String(sc._id) === String(formData.subCategory),
+  const selectedSubCategoryObjs = subCategoryVar.subCategories.filter((sc) =>
+    formData.subCategory.includes(String(sc._id)),
   );
 
   useEffect(() => {
@@ -793,60 +793,104 @@ export default function AddProduct() {
               </CardHeader>
 
               <CardContent className="space-y-4 pt-0">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    Primary Category <span className="text-destructive">*</span>
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={formData.category}
-                      onChange={(e) => {
-                        handleChange("category", e.target.value);
-                        handleChange("subCategory", "");
-                      }}
-                      className="h-10 w-full appearance-none rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                      <option value="">Select primary category</option>
-                      {categoryVar?.categories?.map((category) => (
-                        <option key={category._id} value={category._id}>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                      Categories <span className="text-destructive">*</span>
+                    </label>
+                    {formData.category.length > 0 && (
+                      <span className="text-[10px] font-semibold text-primary">
+                        {formData.category.length} selected
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {categoryVar?.categories?.map((category) => {
+                      const catId = String(category._id);
+                      const isSelected = formData.category.includes(catId);
+                      return (
+                        <button
+                          key={catId}
+                          type="button"
+                          onClick={() => {
+                            const nextCategories = isSelected
+                              ? formData.category.filter((id) => id !== catId)
+                              : [...formData.category, catId];
+                            handleChange("category", nextCategories);
+                            // Keep only subcategories belonging to selected categories
+                            const validSubIds = subCategoryVar.subCategories
+                              .filter((sc) =>
+                                nextCategories.includes(String(sc?.category?._id)),
+                              )
+                              .map((sc) => String(sc._id));
+                            handleChange(
+                              "subCategory",
+                              formData.subCategory.filter((id) =>
+                                validSubIds.includes(id),
+                              ),
+                            );
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                            isSelected
+                              ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                              : "bg-background text-foreground border-input hover:border-primary/50"
+                          }`}
+                        >
+                          {isSelected && <Check className="h-3 w-3" />}
                           {category.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground">
-                      <span className="text-xs">▼</span>
-                    </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    Subcategory
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={formData.subCategory}
-                      onChange={(e) =>
-                        handleChange("subCategory", e.target.value)
-                      }
-                      disabled={!formData.category}
-                      className="h-10 w-full appearance-none rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <option value="">
-                        {formData.category
-                          ? "Select subcategory"
-                          : "Choose category first"}
-                      </option>
-                      {filteredSubCategories.map((subCategory) => (
-                        <option key={subCategory._id} value={subCategory._id}>
-                          {subCategory.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground">
-                      <span className="text-xs">▼</span>
-                    </div>
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                      Subcategories
+                    </label>
+                    {formData.subCategory.length > 0 && (
+                      <span className="text-[10px] font-semibold text-primary">
+                        {formData.subCategory.length} selected
+                      </span>
+                    )}
                   </div>
+                  {formData.category.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic">
+                      Select at least one category first
+                    </p>
+                  ) : filteredSubCategories.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic">
+                      No subcategories available for selected categories
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {filteredSubCategories.map((subCategory) => {
+                        const subId = String(subCategory._id);
+                        const isSelected = formData.subCategory.includes(subId);
+                        return (
+                          <button
+                            key={subId}
+                            type="button"
+                            onClick={() => {
+                              const nextSubs = isSelected
+                                ? formData.subCategory.filter((id) => id !== subId)
+                                : [...formData.subCategory, subId];
+                              handleChange("subCategory", nextSubs);
+                            }}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                              isSelected
+                                ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                                : "bg-background text-foreground border-input hover:border-primary/50"
+                            }`}
+                          >
+                            {isSelected && <Check className="h-3 w-3" />}
+                            {subCategory.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -2013,9 +2057,11 @@ export default function AddProduct() {
                         Category
                       </span>
                       <p className="font-semibold text-foreground">
-                        {selectedCategoryObj?.name || "None"}
-                        {selectedSubCategoryObj &&
-                          ` › ${selectedSubCategoryObj.name}`}
+                        {selectedCategoryObjs.length > 0
+                          ? selectedCategoryObjs.map((c) => c.name).join(", ")
+                          : "None"}
+                        {selectedSubCategoryObjs.length > 0 &&
+                          ` › ${selectedSubCategoryObjs.map((sc) => sc.name).join(", ")}`}
                       </p>
                     </div>
                   </div>

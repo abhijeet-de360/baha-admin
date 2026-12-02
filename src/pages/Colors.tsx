@@ -10,6 +10,7 @@ import {
   Check,
   RefreshCw,
   Hash,
+  Loader2,
 } from "lucide-react";
 import Wheel from "@uiw/react-color-wheel";
 import Sketch from "@uiw/react-color-sketch";
@@ -284,6 +285,17 @@ export default function Colors() {
       );
     }
   }, []);
+
+  if (colorsVar.status === "loading") {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] w-full gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading colours...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-12">

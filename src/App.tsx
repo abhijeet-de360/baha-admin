@@ -1,4 +1,9 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useDispatch } from "react-redux";
+import type { AppDispatch } from "@/store/store";
+import { getAllCategories } from "@/store/categorySlice";
+import { getAllSize } from "@/store/sizeSlice";
 import Layout from "@/components/layout/Layout";
 import Dashboard from "@/pages/Dashboard";
 import Login from "@/pages/Login";
@@ -32,6 +37,15 @@ import EditBlog from "./pages/EditBlog";
 import BlogDetails from "./pages/BlogDetails";
 
 export default function App() {
+  const dispatch = useDispatch<AppDispatch>();
+
+  useEffect(() => {
+    Promise.all([
+      dispatch(getAllCategories("", 0, 0, "")),
+      dispatch(getAllSize("", 0, 0, "")),
+    ]);
+  }, [dispatch]);
+
   return (
       <ThemeProvider defaultTheme="light" storageKey="baha-ui-theme">
         <BrowserRouter>

@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 
-import kidsFashionBg from '@/assets/kids-fashion-bg.jpg'
-import bigLogo from '@/assets/big-logo.png'
+import kidsFashionBg from '@/assets/kids-fashion-bg.webp'
+import logo from '@/assets/logo.webp'
 import { login } from '@/store/authSlice'
 import type { AppDispatch } from '@/store/store'
 
@@ -42,7 +42,7 @@ export default function LoginPage() {
           <CardHeader className="space-y-4 pt-10 pb-6 px-8 text-center flex flex-col items-center">
             {/* Brand Logo */}
             <div className="p-3 rounded-xl bg-muted/60 border border-border shadow-sm mb-2">
-              <img src={bigLogo} alt="Baha Admin" className="h-12 object-contain" />
+              <img src={logo} alt="Baha Admin" className="h-20 object-contain" />
             </div>
 
             <div className="flex items-center justify-between w-full pt-2">

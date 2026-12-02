@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +49,10 @@ import {
   Search,
   SquarePen,
   Trash2,
+  Image as ImageIcon,
+  Upload,
+  X,
+  Loader2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import InfiniteScroll from "react-infinite-scroll-component";
@@ -67,8 +72,10 @@ const SubCategories = () => {
   const [formData, setFormData] = useState<SubCategoryItem>({
     name: "",
     slug: "",
+    priority: 0,
     category: "",
     status: "active",
+    image: "",
   });
 
   const [formVar, setFormVar] = useState({
@@ -89,14 +96,54 @@ const SubCategories = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const validateAndSetImage = (file: File, inputEl?: HTMLInputElement) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.width / img.height;
+      URL.revokeObjectURL(objectUrl);
+      if (Math.abs(ratio - 2 / 3) > 0.05) {
+        toast.error("Image must be in 2:3 aspect ratio (e.g., 800×1200 px)");
+        if (inputEl) inputEl.value = "";
+        return;
+      }
+      setFormData((prev) => ({
+        ...prev,
+        image: file,
+      }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      toast.error("Invalid image file");
+      if (inputEl) inputEl.value = "";
+    };
+    img.src = objectUrl;
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    validateAndSetImage(file, e.target);
+  };
+
+  const handleImageDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    validateAndSetImage(file);
+  };
+
   // Open modal for add
   const handleOpenAddModal = () => {
     setEditingSubCategory(null);
     setFormData({
       name: "",
       slug: "",
+      priority: 0,
       category: "",
       status: "active",
+      image: "",
     });
     dispatch(toogleModal(true));
   };
@@ -107,11 +154,13 @@ const SubCategories = () => {
     setFormData({
       name: subCategory.name,
       slug: subCategory.slug,
+      priority: subCategory.priority ?? 0,
       category:
         typeof subCategory.category === "object"
           ? subCategory.category?._id
           : subCategory.category,
       status: subCategory.status || "active",
+      image: subCategory.image || "",
     });
     dispatch(toogleModal(true));
   };
@@ -241,24 +290,20 @@ const SubCategories = () => {
       return;
     }
 
+    const payload = new FormData();
+    payload.append("name", formData.name.trim());
+    payload.append("slug", formData.slug);
+    payload.append("priority", String(formData.priority ?? 0));
+    payload.append("category", formData.category);
+    if (formData.status) payload.append("status", formData.status);
+    if (formData.image instanceof File) {
+      payload.append("image", formData.image);
+    }
+
     if (editingSubCategory) {
-      dispatch(
-        updateSubCategory(editingSubCategory._id!, {
-          name: formData.name.trim(),
-          slug: formData.slug,
-          category: formData.category,
-          status: formData.status,
-        }),
-      );
+      dispatch(updateSubCategory(editingSubCategory._id!, payload));
     } else {
-      dispatch(
-        addSubCategory({
-          name: formData.name.trim(),
-          slug: formData.slug,
-          category: formData.category,
-          status: formData.status,
-        }),
-      );
+      dispatch(addSubCategory(payload));
     }
   };
 
@@ -270,7 +315,6 @@ const SubCategories = () => {
   }, [formData.name]);
 
   useEffect(() => {
-    dispatch(getAllCategories("", 0, 0, ""));
     dispatch(
       getAllSubCategories(
         formVar.keyword,
@@ -281,6 +325,17 @@ const SubCategories = () => {
       ),
     );
   }, []);
+
+  if (subCategoryVar.status === "loading" && subCategoryVar.subCategories.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] w-full gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading sub-categories...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 md:space-y-8 w-full font-sans pb-16">
@@ -355,7 +410,7 @@ const SubCategories = () => {
         </div>
 
         <CardContent className="p-0">
-          {subCategoryVar.status !== "loading" && subCategoryVar.subCategories.length === 0 ? (
+          {subCategoryVar.subCategories.length === 0 ? (
             <div className="p-12 text-center space-y-3">
               <div className="p-3.5 rounded-full bg-muted text-muted-foreground w-fit mx-auto">
                 <FolderTree className="h-8 w-8" />
@@ -536,8 +591,11 @@ const SubCategories = () => {
                   <Table className="w-full text-left border-collapse">
                     <TableHeader>
                       <TableRow className="border-b border-border bg-muted/50 text-muted-foreground uppercase font-semibold text-[10px] tracking-wider hover:bg-muted/50">
+                        <TableHead className="py-3.5 px-6">Sl. No.</TableHead>
+                        <TableHead className="py-3.5 px-6">Image</TableHead>
                         <TableHead className="py-3.5 px-6">Name</TableHead>
                         <TableHead className="py-3.5 px-6">Slug</TableHead>
+                        <TableHead className="py-3.5 px-6">Priority</TableHead>
                         <TableHead className="py-3.5 px-6">Category</TableHead>
                         <TableHead className="py-3.5 px-6">Status</TableHead>
                         <TableHead className="py-3.5 px-6">Created At</TableHead>
@@ -545,13 +603,36 @@ const SubCategories = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody className="divide-y divide-border">
-                      {subCategoryVar.subCategories.map((subCat) => (
+                      {subCategoryVar.subCategories.map((subCat, index) => (
                         <TableRow key={subCat._id} className="hover:bg-muted/30 transition-colors">
+                          <TableCell className="py-4 px-6 font-medium text-muted-foreground">
+                            {formVar.offset + index + 1}
+                          </TableCell>
+                          <TableCell className="py-4 px-6">
+                            {subCat.image ? (
+                              <img
+                                src={
+                                  typeof subCat.image === "string"
+                                    ? subCat.image
+                                    : URL.createObjectURL(subCat.image)
+                                }
+                                alt={subCat.name}
+                                className="w-16 aspect-[2/3] object-cover rounded-lg border border-border shadow-xs"
+                              />
+                            ) : (
+                              <div className="w-16 aspect-[2/3] rounded-lg border border-border bg-muted flex items-center justify-center text-muted-foreground">
+                                <ImageIcon className="h-4 w-4" />
+                              </div>
+                            )}
+                          </TableCell>
                           <TableCell className="py-4 px-6 font-semibold text-foreground">
                             {subCat.name}
                           </TableCell>
                           <TableCell className="py-4 px-6 font-mono text-muted-foreground">
                             {subCat.slug}
+                          </TableCell>
+                          <TableCell className="py-4 px-6 font-medium text-foreground">
+                            #{subCat.priority ?? 0}
                           </TableCell>
                           <TableCell className="py-4 px-6">
                             <span className="inline-block px-2.5 py-1 rounded-md bg-muted text-xs font-semibold text-foreground">
@@ -690,19 +771,38 @@ const SubCategories = () => {
                 </div>
               </div>
 
-              {/* Sub Category Slug Input (Auto-generated using slugify) */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 text-muted-foreground">
-                  <LinkIcon className="h-3.5 w-3.5" /> URL Slug{" "}
-                  <span className="text-destructive">*</span>
-                </label>
-                <Input
-                  placeholder="e.g., party-wear"
-                  value={formData.slug}
-                  onChange={(e) => handleInputChange("slug", e.target.value)}
-                  className="h-10 text-xs font-mono font-semibold placeholder:text-muted-foreground/40 text-foreground bg-background"
-                  required
-                />
+              {/* Slug & Priority on same line */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Sub Category Slug Input (Auto-generated using slugify) */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 text-muted-foreground">
+                    <LinkIcon className="h-3.5 w-3.5" /> URL Slug{" "}
+                    <span className="text-destructive">*</span>
+                  </label>
+                  <Input
+                    placeholder="e.g., party-wear"
+                    value={formData.slug}
+                    onChange={(e) => handleInputChange("slug", e.target.value)}
+                    className="h-10 text-xs font-mono font-semibold placeholder:text-muted-foreground/40 text-foreground bg-background"
+                    required
+                  />
+                </div>
+
+                {/* Priority Input */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Priority
+                  </label>
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    value={formData.priority ?? 0}
+                    onChange={(e) =>
+                      handleInputChange("priority", Number(e.target.value))
+                    }
+                    className="h-10 text-xs font-semibold placeholder:text-muted-foreground/40 text-foreground bg-background"
+                  />
+                </div>
               </div>
 
               {/* Select Category  */}
@@ -726,6 +826,79 @@ const SubCategories = () => {
                   ))}
                 </select>
               </div>
+
+              {/* Sub Category Cover Image Upload Section */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider flex flex-wrap items-center gap-1.5 text-muted-foreground">
+                  <ImageIcon className="h-3.5 w-3.5 text-foreground" /> Sub Category
+                  Cover Picture
+                  <span className="text-red-500 normal-case font-semibold">
+                    * (2:3 aspect ratio, recommended 800×1200 px)
+                  </span>
+                </label>
+
+                {formData.image ? (
+                  <div className="relative aspect-[2/3] w-44 mx-auto rounded-xl overflow-hidden border border-border bg-muted group shadow-xs">
+                    <img
+                      src={
+                        typeof formData.image === "string"
+                          ? formData.image
+                          : URL.createObjectURL(formData.image)
+                      }
+                      alt="Cover Preview"
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-background/80 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <label className="bg-card text-card-foreground hover:bg-muted font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-sm border border-border">
+                        <Upload className="h-3.5 w-3.5" /> Upload Different
+                        Picture
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleImageUpload}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, image: "" }))
+                        }
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-semibold text-xs px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1 shadow-sm"
+                      >
+                        <X className="h-3.5 w-3.5" /> Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onDrop={handleImageDrop}
+                    className="border-2 border-dashed border-border hover:border-muted-foreground/50 rounded-xl p-5 flex flex-col items-center justify-center gap-2 cursor-pointer bg-muted/20 hover:bg-muted/40 transition-all text-center"
+                  >
+                    <div className="p-3 rounded-full bg-muted text-muted-foreground">
+                      <Upload className="h-5 w-5" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-foreground">
+                        Click or drag image to upload
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        PNG, JPG, WEBP, GIF up to 10MB
+                      </p>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleImageUpload}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
 
             <DialogFooter className="gap-2 sm:gap-0">
@@ -739,11 +912,19 @@ const SubCategories = () => {
               </Button>
               <Button
                 type="submit"
+                disabled={subCategoryVar.status === "loading"}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-5 cursor-pointer"
               >
-                {editingSubCategory
-                  ? "Update Sub Category"
-                  : "Save Sub Category"}
+                {subCategoryVar.status === "loading" ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                    {editingSubCategory ? "Updating..." : "Saving..."}
+                  </>
+                ) : editingSubCategory ? (
+                  "Update Sub Category"
+                ) : (
+                  "Save Sub Category"
+                )}
               </Button>
             </DialogFooter>
           </form>

@@ -8,6 +8,7 @@ import {
   Trash2,
   Info,
   Calendar,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -271,6 +272,17 @@ export default function ClothingSizes() {
       ),
     );
   }, []);
+
+  if (sizesVar.status === "loading") {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] w-full gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading clothing sizes...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 md:space-y-8 w-full font-sans pb-16">

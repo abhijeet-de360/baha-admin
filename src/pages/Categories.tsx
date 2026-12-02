@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import InfiniteScroll from "react-infinite-scroll-component";
 import {
   FolderTree,
@@ -92,15 +93,44 @@ export default function Categories() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Handle Base64 Image Upload
+  const validateAndSetImage = (file: File, inputEl?: HTMLInputElement) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.width / img.height;
+      URL.revokeObjectURL(objectUrl);
+      if (Math.abs(ratio - 2 / 3) > 0.05) {
+        toast.error("Image must be in 2:3 aspect ratio (e.g., 800×1200 px)");
+        if (inputEl) inputEl.value = "";
+        return;
+      }
+      setFormData((prev: any) => ({
+        ...prev,
+        image: file,
+      }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      toast.error("Invalid image file");
+      if (inputEl) inputEl.value = "";
+    };
+    img.src = objectUrl;
+  };
+
+  // Handle Image Upload (enforce 2:3 aspect ratio)
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    validateAndSetImage(file, e.target);
+  };
 
-    setFormData((prev: any) => ({
-      ...prev,
-      image: file,
-    }));
+  // Handle Drag & Drop Image Upload
+  const handleImageDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    validateAndSetImage(file);
   };
 
   // Open Modal for Add
@@ -260,6 +290,17 @@ export default function Categories() {
     );
   }, []);
 
+  if (categoryVar.status === "loading") {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] w-full gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading categories...
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 md:space-y-8 w-full font-sans pb-16">
       {/* Page Header */}
@@ -366,14 +407,14 @@ export default function Categories() {
                   }
                   scrollableTarget="categories-mobile-list"
                 >
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
                     {categoryVar.categories.map((cat) => (
                       <div
                         key={cat._id}
                         className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs hover:shadow-md hover:border-primary/20 transition-all flex flex-col"
                       >
                         {/* Cover Image */}
-                        <div className="relative h-36 w-full bg-muted overflow-hidden shrink-0">
+                        <div className="relative aspect-[2/3] w-full bg-muted overflow-hidden shrink-0">
                           <img
                             src={
                               typeof cat.image === "string"
@@ -496,19 +537,20 @@ export default function Categories() {
                   <Table className="w-full text-left border-collapse">
                     <TableHeader>
                       <TableRow className="border-b border-border bg-muted/50 text-muted-foreground uppercase font-semibold text-[10px] tracking-wider hover:bg-muted/50">
-                        <TableHead>Priority</TableHead>
+                        <TableHead>Sl. No.</TableHead>
                         <TableHead>Image</TableHead>
                         <TableHead>Name</TableHead>
                         <TableHead>Slug</TableHead>
+                        <TableHead>Priority</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Created At</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {categoryVar.categories.map((cat) => (
+                      {categoryVar.categories.map((cat, index) => (
                         <TableRow key={cat._id}>
-                          <TableCell>#{cat.priority}</TableCell>
+                          <TableCell>{formVar.offset + index + 1}</TableCell>
                           <TableCell>
                             <img
                               src={
@@ -517,11 +559,12 @@ export default function Categories() {
                                   : URL.createObjectURL(cat.image!)
                               }
                               alt={cat.name}
-                              className="h-10 w-10 object-cover rounded"
+                              className="w-16 aspect-[2/3] object-cover rounded-lg border border-border shadow-xs"
                             />
                           </TableCell>
                           <TableCell>{cat.name}</TableCell>
                           <TableCell>{cat.slug}</TableCell>
+                          <TableCell>#{cat.priority}</TableCell>
                           <TableCell>
                             <Badge
                               variant={
@@ -665,13 +708,16 @@ export default function Categories() {
 
               {/* Category Cover Image Upload Section */}
               <div className="space-y-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 text-muted-foreground">
+                <label className="text-[11px] font-bold uppercase tracking-wider flex flex-wrap items-center gap-1.5 text-muted-foreground">
                   <ImageIcon className="h-3.5 w-3.5 text-foreground" /> Category
                   Cover Picture
+                  <span className="text-red-500 normal-case font-semibold">
+                    * (2:3 aspect ratio, recommended 800×1200 px)
+                  </span>
                 </label>
 
                 {formData.image ? (
-                  <div className="relative h-44 w-full rounded-xl overflow-hidden border border-border bg-muted group shadow-xs">
+                  <div className="relative aspect-[2/3] w-44 mx-auto rounded-xl overflow-hidden border border-border bg-muted group shadow-xs">
                     <img
                       src={
                         typeof formData.image === "string"
@@ -704,7 +750,14 @@ export default function Categories() {
                     </div>
                   </div>
                 ) : (
-                  <label className="border-2 border-dashed border-border hover:border-muted-foreground/50 rounded-xl p-5 flex flex-col items-center justify-center gap-2 cursor-pointer bg-muted/20 hover:bg-muted/40 transition-all text-center">
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onDrop={handleImageDrop}
+                    className="border-2 border-dashed border-border hover:border-muted-foreground/50 rounded-xl p-5 flex flex-col items-center justify-center gap-2 cursor-pointer bg-muted/20 hover:bg-muted/40 transition-all text-center"
+                  >
                     <div className="p-3 rounded-full bg-muted text-muted-foreground">
                       <Upload className="h-5 w-5" />
                     </div>
@@ -741,7 +794,16 @@ export default function Categories() {
                 disabled={categoryVar.status === "loading"}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-5 cursor-pointer"
               >
-                {editingCategory ? "Update Category" : "Save Category"}
+                {categoryVar.status === "loading" ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                    {editingCategory ? "Updating..." : "Saving..."}
+                  </>
+                ) : editingCategory ? (
+                  "Update Category"
+                ) : (
+                  "Save Category"
+                )}
               </Button>
             </DialogFooter>
           </form>

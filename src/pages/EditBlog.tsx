@@ -503,34 +503,6 @@ export default function EditBlog() {
                   </p>
                 </div>
 
-                {/* Google SERP Live Snippet Preview */}
-                <div className="pt-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
-                    Google Search Result Preview
-                  </span>
-                  <div className="p-4 rounded-2xl bg-muted/40 border border-border space-y-1 text-left font-sans">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate font-mono">
-                      <span className="w-3.5 h-3.5 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[9px] font-bold">
-                        B
-                      </span>
-                      <span>
-                        yourstore.com &gt; blog &gt;{" "}
-                        {formData.slug || "url-slug"}
-                      </span>
-                    </div>
-                    <h3 className="text-base font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer line-clamp-1">
-                      {formData.metaTitle ||
-                        formData.title ||
-                        "Untitled Blog Post"}{" "}
-                      | Baha Store
-                    </h3>
-                    <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                      {formData.metaDescription ||
-                        stripHtml(formData.content).slice(0, 150) ||
-                        "Add a meta description or article body content to preview how this blog post will appear to users searching on Google..."}
-                    </p>
-                  </div>
-                </div>
               </CardContent>
             </Card>
           </div>

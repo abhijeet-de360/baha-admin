@@ -56,6 +56,7 @@ export interface EditBannerFormData {
   buttonLinkTarget: "category" | "product" | "custom";
   buttonLink: string;
   image: File | string | null;
+  mobileImage: File | string | null;
   order: number;
   status: "active" | "inactive";
   startDate: string;
@@ -69,6 +70,7 @@ const INITIAL_FORM: EditBannerFormData = {
   buttonLinkTarget: "category",
   buttonLink: "",
   image: "",
+  mobileImage: "",
   order: 1,
   status: "active",
   startDate: "",
@@ -143,6 +145,7 @@ export default function EditBanner() {
       buttonLinkTarget: detectedTarget,
       buttonLink: rawLink,
       image: bannerVar.bannerDetails.image,
+      mobileImage: (bannerVar.bannerDetails as any).mobileImage || "",
       order: typeof bannerVar.bannerDetails.order === "number" ? bannerVar.bannerDetails.order : 1,
       status: bannerVar.bannerDetails.status === "inactive" ? "inactive" : "active",
       startDate: formatDateForInput(bannerVar.bannerDetails.startDate),
@@ -172,11 +175,7 @@ export default function EditBanner() {
     }));
   }, [productVar.products]);
 
-  // Handle image selection
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const validateAndSetDesktopImage = (file: File, inputEl?: HTMLInputElement) => {
     if (!file.type.startsWith("image/")) {
       warningHandler("Please upload a valid image file (PNG, JPG, WEBP).");
       return;
@@ -187,10 +186,95 @@ export default function EditBanner() {
       return;
     }
 
-    setFormData((prev) => ({
-      ...prev,
-      image: file,
-    }));
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.width / img.height;
+      URL.revokeObjectURL(objectUrl);
+      if (Math.abs(ratio - 16 / 9) > 0.08) {
+        warningHandler(
+          "Desktop banner image must be in 16:9 aspect ratio (e.g., 1920×1080 px).",
+        );
+        if (inputEl) inputEl.value = "";
+        return;
+      }
+      setFormData((prev) => ({
+        ...prev,
+        image: file,
+      }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      warningHandler("Invalid image file.");
+      if (inputEl) inputEl.value = "";
+    };
+    img.src = objectUrl;
+  };
+
+  // Handle image selection
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    validateAndSetDesktopImage(file, e.target);
+  };
+
+  const handleDesktopImageDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    validateAndSetDesktopImage(file);
+  };
+
+  const validateAndSetMobileImage = (file: File, inputEl?: HTMLInputElement) => {
+    if (!file.type.startsWith("image/")) {
+      warningHandler("Please upload a valid image file (PNG, JPG, WEBP).");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      warningHandler("Image size should be less than 10MB.");
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.width / img.height;
+      URL.revokeObjectURL(objectUrl);
+      if (Math.abs(ratio - 3 / 4) > 0.08) {
+        warningHandler(
+          "Mobile banner image must be in 3:4 aspect ratio (e.g., 672×941 px).",
+        );
+        if (inputEl) inputEl.value = "";
+        return;
+      }
+      setFormData((prev) => ({
+        ...prev,
+        mobileImage: file,
+      }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      warningHandler("Invalid image file.");
+      if (inputEl) inputEl.value = "";
+    };
+    img.src = objectUrl;
+  };
+
+  // Handle mobile image selection
+  const handleMobileImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    validateAndSetMobileImage(file, e.target);
+  };
+
+  const handleMobileImageDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    validateAndSetMobileImage(file);
   };
 
   // Clear existing image completely
@@ -271,6 +355,10 @@ export default function EditBanner() {
       warningHandler("Please provide a hero banner image.");
       return;
     }
+    if (!formData.mobileImage) {
+      warningHandler("Please provide a mobile banner image.");
+      return;
+    }
 
     const data = new FormData();
     data.append("title", formData.title.trim());
@@ -290,6 +378,9 @@ export default function EditBanner() {
     // Only append image file if a new file was chosen
     if (formData.image instanceof File) {
       data.append("image", formData.image);
+    }
+    if (formData.mobileImage instanceof File) {
+      data.append("mobileImage", formData.mobileImage);
     }
 
     dispatch(updateBanner(id, data, navigate));
@@ -409,20 +500,20 @@ export default function EditBanner() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* ─── Left Column: Form Controls (7 cols) ─────────────────────────── */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Card 1: Slide Content & Messaging */}
+            {/* Card 3: Call to Action (CTA) & Redirection */}
             <Card className="bg-card border-border shadow-xs">
               <CardHeader className="pb-3 border-b border-border">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-500">
-                    <Sparkles className="w-4 h-4" />
+                    <Link2 className="w-4 h-4" />
                   </div>
                   <div>
                     <CardTitle className="text-base font-semibold">
-                      Hero Slide Messaging
+                      Banner Details & Redirection
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      Headline and subtitle displayed prominently over the
-                      banner asset.
+                      Configure slide messaging, display order, and customer
+                      redirect target.
                     </CardDescription>
                   </div>
                 </div>
@@ -484,139 +575,8 @@ export default function EditBanner() {
                     collection.
                   </p>
                 </div>
-              </CardContent>
-            </Card>
 
-            {/* Card 2: Slide Banner Image */}
-            <Card className="bg-card border-border shadow-xs">
-              <CardHeader className="pb-3 border-b border-border">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-500">
-                      <ImageIcon className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-base font-semibold">
-                        Hero Banner Image
-                      </CardTitle>
-                      <CardDescription className="text-xs">
-                        High-resolution visual asset for your storefront hero
-                        carousel.
-                      </CardDescription>
-                    </div>
-                  </div>
-
-                  {formData.image && (
-                    <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[11px] gap-1">
-                      New Image Selected
-                    </Badge>
-                  )}
-                </div>
-              </CardHeader>
-
-              <CardContent className="p-5 space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 text-foreground">
-                      <Monitor className="w-3.5 h-3.5 text-amber-500" />
-                      Slide Banner Asset{" "}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <span className="text-[11px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
-                      Rec: 1920 × 750px (16:6 ~ 16:9)
-                    </span>
-                  </div>
-
-                  {formData.image ? (
-                    <div className="relative rounded-xl overflow-hidden border border-border bg-slate-950 group shadow-xs">
-                      <div className="relative aspect-16/7 w-full overflow-hidden bg-slate-900">
-                        <img
-                          src={
-                            typeof formData.image === "string"
-                              ? formData.image
-                              : URL.createObjectURL(formData.image)
-                          }
-                          alt="Banner Preview"
-                          className="w-full h-full object-cover"
-                        />
-
-                        {/* Hover Overlay with Action Buttons */}
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2.5 p-4">
-                          <label className="bg-white/95 text-slate-900 hover:bg-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-md transition-all">
-                            <Upload className="w-3.5 h-3.5" />
-                            {formData.image
-                              ? "Change New Image"
-                              : "Upload Replacement Image"}
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={handleImageChange}
-                            />
-                          </label>
-
-                          {formData.image && (
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              onClick={handleClearExistingImage}
-                              className="cursor-pointer gap-1 text-xs"
-                              title="Remove banner image"
-                            >
-                              <X className="w-3.5 h-3.5" /> Remove
-                            </Button>
-                          )}
-                        </div>
-                      </div>                    
-                    </div>
-                  ) : (
-                    <label className="border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-8 flex flex-col items-center justify-center gap-2 cursor-pointer bg-muted/15 hover:bg-muted/30 transition-all text-center group">
-                      <div className="p-3.5 rounded-full bg-muted text-muted-foreground group-hover:text-amber-500 group-hover:bg-amber-500/10 transition-colors">
-                        <Upload className="w-6 h-6" />
-                      </div>
-                      <div className="space-y-0.5">
-                        <p className="text-sm font-semibold text-foreground">
-                          Click or drag image file here to upload
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Supports PNG, JPG, WEBP up to 10 MB
-                        </p>
-                      </div>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleImageChange}
-                      />
-                    </label>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Card 3: Call to Action (CTA) & Redirection */}
-            <Card className="bg-card border-border shadow-xs">
-              <CardHeader className="pb-3 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-500">
-                    <Link2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base font-semibold">
-                      Call to Action (CTA) & Destination
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      Set up the clickable button text and the customer redirect
-                      target.
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="p-5 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
                 {/* Button Label */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -632,199 +592,6 @@ export default function EditBanner() {
                   />
                 </div>
 
-                {/* Target Type Selector */}
-                <div className="space-y-2 pt-2 border-t border-border">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Redirect Destination Type
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { key: "category", label: "Category Page" },
-                      { key: "product", label: "Specific Product" },
-                      { key: "custom", label: "Custom URL / Link" },
-                    ].map((tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => handleTargetTypeChange(tab.key as any)}
-                        className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-                          formData.buttonLinkTarget === tab.key
-                            ? "bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400 font-bold"
-                            : "bg-background border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Dynamic Destination Selector */}
-                {formData.buttonLinkTarget === "category" && (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Select Target Category
-                    </label>
-                    <Combobox
-                      items={categoryOptions}
-                      value={formData.buttonLink}
-                      onInputValueChange={(val, details) => {
-                        if (
-                          details.reason === "input-change" ||
-                          details.reason === "clear-press"
-                        ) {
-                          handleCategoryInputChange(val);
-                        }
-                      }}
-                      onValueChange={(val: any) =>
-                        setFormData({
-                          ...formData,
-                          buttonLink: val
-                            ? typeof val === "string"
-                              ? val
-                              : val.value
-                            : "",
-                        })
-                      }
-                    >
-                      <ComboboxInput
-                        placeholder="Search and select category..."
-                        className="w-full"
-                        showClear
-                        onChange={(e) =>
-                          handleCategoryInputChange(e.target.value)
-                        }
-                      />
-                      <ComboboxContent
-                        align="start"
-                        className="w-[--anchor-width] min-w-72"
-                      >
-                        <ComboboxEmpty>
-                          {categorySearchQuery
-                            ? `No category found matching "${categorySearchQuery}".`
-                            : "No category found matching your search."}
-                        </ComboboxEmpty>
-                        <ComboboxList>
-                          {categoryOptions.map((cat) => (
-                            <ComboboxItem key={cat.value} value={cat}>
-                              <div className="flex flex-col min-w-0 pr-2">
-                                <span className="truncate font-medium">
-                                  {cat.label}
-                                </span>
-                                <span className="text-[10px] font-mono text-muted-foreground truncate">
-                                  {cat.value}
-                                </span>
-                              </div>
-                            </ComboboxItem>
-                          ))}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
-                  </div>
-                )}
-
-                {formData.buttonLinkTarget === "product" && (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Select Target Product
-                    </label>
-                    <Combobox
-                      items={productOptions}
-                      value={formData.buttonLink}
-                      onInputValueChange={(val, details) => {
-                        if (
-                          details.reason === "input-change" ||
-                          details.reason === "clear-press"
-                        ) {
-                          handleProductInputChange(val);
-                        }
-                      }}
-                      onValueChange={(val: any) =>
-                        setFormData({
-                          ...formData,
-                          buttonLink: val
-                            ? typeof val === "string"
-                              ? val
-                              : val.value
-                            : "",
-                        })
-                      }
-                    >
-                      <ComboboxInput
-                        placeholder="Search and select product..."
-                        className="w-full"
-                        showClear
-                        onChange={(e) =>
-                          handleProductInputChange(e.target.value)
-                        }
-                      />
-                      <ComboboxContent
-                        align="start"
-                        className="w-[--anchor-width] min-w-72"
-                      >
-                        <ComboboxEmpty>
-                          {productSearchQuery
-                            ? `No product found matching "${productSearchQuery}".`
-                            : "No product found matching your search."}
-                        </ComboboxEmpty>
-                        <ComboboxList>
-                          {productOptions.map((prod) => (
-                            <ComboboxItem key={prod.value} value={prod}>
-                              <div className="flex flex-col min-w-0 pr-2">
-                                <span className="truncate font-medium">
-                                  {prod.label}
-                                </span>
-                                <span className="text-[10px] font-mono text-muted-foreground truncate">
-                                  {prod.value}
-                                </span>
-                              </div>
-                            </ComboboxItem>
-                          ))}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
-                  </div>
-                )}
-
-                {formData.buttonLinkTarget === "custom" && (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Custom URL Link
-                    </label>
-                    <Input
-                      placeholder="/offers/summer-sale or https://..."
-                      value={formData.buttonLink}
-                      onChange={(e) =>
-                        setFormData({ ...formData, buttonLink: e.target.value })
-                      }
-                      className="bg-background text-sm font-mono"
-                    />
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Card 4: Sequence Order, Status & Schedule Settings */}
-            <Card className="bg-card border-border shadow-xs">
-              <CardHeader className="pb-3 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-500">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base font-semibold">
-                      Sequence, Status & Scheduling
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      Priority sequence in carousel, display status, and active
-                      date window.
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="p-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Order / Sequence */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -877,111 +644,386 @@ export default function EditBanner() {
                       Lower numbers appear first (#1 is the first slide).
                     </p>
                   </div>
+                </div>
 
-                  {/* Status Select */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Status <span className="text-destructive">*</span>
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={formData.status}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            status: e.target.value as "active" | "inactive",
-                          }))
-                        }
-                        className="h-9 w-full appearance-none rounded-md border border-input bg-background px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
+                <div className="pt-2 border-t border-border space-y-4">
+                {/* Target Type Selector */}
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Redirect Destination Type
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { key: "category", label: "Category Page" },
+                      { key: "product", label: "Specific Product" },
+                      { key: "custom", label: "Custom URL / Link" },
+                    ].map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => handleTargetTypeChange(tab.key as any)}
+                        className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
+                          formData.buttonLinkTarget === tab.key
+                            ? "bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400 font-bold"
+                            : "bg-background border-border text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                        }`}
                       >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                      </select>
-                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground">
-                        <span className="text-xs">▼</span>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground">
-                      Inactive slides are hidden from the storefront hero slider.
-                    </p>
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                {/* Schedule Dates */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
-                  {/* Start Date */}
+                {/* Dynamic Destination Selector */}
+                {formData.buttonLinkTarget === "category" && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-amber-500" />
-                        Start Date (Optional)
-                      </label>
-                      {formData.startDate && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData((prev) => ({ ...prev, startDate: "" }))
-                          }
-                          className="text-[11px] text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                    <Input
-                      type="date"
-                      value={formData.startDate}
-                      onChange={(e) =>
+                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Select Target Category
+                    </label>
+                    <Combobox
+                      items={categoryOptions}
+                      value={formData.buttonLink}
+                      itemToStringLabel={(item: any) =>
+                        typeof item === "string"
+                          ? (categoryOptions.find((c) => c.value === item)?.label ?? item)
+                          : (item?.label ?? "")
+                      }
+                      onInputValueChange={(val, details) => {
+                        if (
+                          details.reason === "input-change" ||
+                          details.reason === "clear-press"
+                        ) {
+                          handleCategoryInputChange(val);
+                        }
+                      }}
+                      onValueChange={(val: any) =>
                         setFormData({
                           ...formData,
-                          startDate: e.target.value,
+                          buttonLink: val
+                            ? typeof val === "string"
+                              ? val
+                              : val.value
+                            : "",
                         })
                       }
-                      className="h-10 text-xs font-medium bg-background border-input focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
-                    />
-                    <p className="text-[10px] text-muted-foreground">
-                      Leave empty to activate immediately.
-                    </p>
+                    >
+                      <ComboboxInput
+                        placeholder="Search and select category..."
+                        className="w-full"
+                        showClear
+                        onChange={(e) =>
+                          handleCategoryInputChange(e.target.value)
+                        }
+                      />
+                      <ComboboxContent
+                        align="start"
+                        className="w-[--anchor-width] min-w-72"
+                      >
+                        <ComboboxEmpty>
+                          {categorySearchQuery
+                            ? `No category found matching "${categorySearchQuery}".`
+                            : "No category found matching your search."}
+                        </ComboboxEmpty>
+                        <ComboboxList>
+                          {categoryOptions.map((cat) => (
+                            <ComboboxItem key={cat.value} value={cat}>
+                              <div className="flex flex-col min-w-0 pr-2">
+                                <span className="truncate font-medium">
+                                  {cat.label}
+                                </span>
+                              </div>
+                            </ComboboxItem>
+                          ))}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
                   </div>
+                )}
 
-                  {/* End Date */}
+                {formData.buttonLinkTarget === "product" && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-amber-500" />
-                        End Date (Optional)
-                      </label>
-                      {formData.endDate && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData((prev) => ({ ...prev, endDate: "" }))
-                          }
-                          className="text-[11px] text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-                    <Input
-                      type="date"
-                      min={formData.startDate || undefined}
-                      value={formData.endDate}
-                      onChange={(e) =>
+                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Select Target Product
+                    </label>
+                    <Combobox
+                      items={productOptions}
+                      value={formData.buttonLink}
+                      itemToStringLabel={(item: any) =>
+                        typeof item === "string"
+                          ? (productOptions.find((p) => p.value === item)?.label ?? item)
+                          : (item?.label ?? "")
+                      }
+                      onInputValueChange={(val, details) => {
+                        if (
+                          details.reason === "input-change" ||
+                          details.reason === "clear-press"
+                        ) {
+                          handleProductInputChange(val);
+                        }
+                      }}
+                      onValueChange={(val: any) =>
                         setFormData({
                           ...formData,
-                          endDate: e.target.value,
+                          buttonLink: val
+                            ? typeof val === "string"
+                              ? val
+                              : val.value
+                            : "",
                         })
                       }
-                      className="h-10 text-xs font-medium bg-background border-input focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
-                    />
-                    <p className="text-[10px] text-muted-foreground">
-                      Leave empty for continuous display.
-                    </p>
+                    >
+                      <ComboboxInput
+                        placeholder="Search and select product..."
+                        className="w-full"
+                        showClear
+                        onChange={(e) =>
+                          handleProductInputChange(e.target.value)
+                        }
+                      />
+                      <ComboboxContent
+                        align="start"
+                        className="w-[--anchor-width] min-w-72"
+                      >
+                        <ComboboxEmpty>
+                          {productSearchQuery
+                            ? `No product found matching "${productSearchQuery}".`
+                            : "No product found matching your search."}
+                        </ComboboxEmpty>
+                        <ComboboxList>
+                          {productOptions.map((prod) => (
+                            <ComboboxItem key={prod.value} value={prod}>
+                              <div className="flex flex-col min-w-0 pr-2">
+                                <span className="truncate font-medium">
+                                  {prod.label}
+                                </span>
+                              </div>
+                            </ComboboxItem>
+                          ))}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
                   </div>
+                )}
+
+                {formData.buttonLinkTarget === "custom" && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Custom URL Link
+                    </label>
+                    <Input
+                      placeholder="/offers/summer-sale or https://..."
+                      value={formData.buttonLink}
+                      onChange={(e) =>
+                        setFormData({ ...formData, buttonLink: e.target.value })
+                      }
+                      className="bg-background text-sm font-mono"
+                    />
+                  </div>
+                )}
                 </div>
               </CardContent>
             </Card>
+
+            {/* Card 2: Slide Banner Image */}
+            <Card className="bg-card border-border shadow-xs">
+              <CardHeader className="pb-3 border-b border-border">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-500">
+                      <ImageIcon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base font-semibold">
+                        Hero Banner Image
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        High-resolution visual asset for your storefront hero
+                        carousel.
+                      </CardDescription>
+                    </div>
+                  </div>
+
+                  {formData.image && (
+                    <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[11px] gap-1">
+                      New Image Selected
+                    </Badge>
+                  )}
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 text-foreground">
+                      <Monitor className="w-3.5 h-3.5 text-amber-500" />
+                      Slide Banner Asset{" "}
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[11px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                      Rec: 1920 × 1080px (16:9)
+                    </span>
+                  </div>
+
+                  {formData.image ? (
+                    <div className="relative rounded-xl overflow-hidden border border-border bg-slate-950 group shadow-xs">
+                      <div className="relative aspect-16/7 w-full overflow-hidden bg-slate-900">
+                        <img
+                          src={
+                            typeof formData.image === "string"
+                              ? formData.image
+                              : URL.createObjectURL(formData.image)
+                          }
+                          alt="Banner Preview"
+                          className="w-full h-full object-cover"
+                        />
+
+                        {/* Hover Overlay with Action Buttons */}
+                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2.5 p-4">
+                          <label className="bg-white/95 text-slate-900 hover:bg-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer flex items-center gap-1.5 shadow-md transition-all">
+                            <Upload className="w-3.5 h-3.5" />
+                            {formData.image
+                              ? "Change New Image"
+                              : "Upload Replacement Image"}
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handleImageChange}
+                            />
+                          </label>
+
+                          {formData.image && (
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={handleClearExistingImage}
+                              className="cursor-pointer gap-1 text-xs"
+                              title="Remove banner image"
+                            >
+                              <X className="w-3.5 h-3.5" /> Remove
+                            </Button>
+                          )}
+                        </div>
+                      </div>                    
+                    </div>
+                  ) : (
+                    <label
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onDrop={handleDesktopImageDrop}
+                      className="border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-8 flex flex-col items-center justify-center gap-2 cursor-pointer bg-muted/15 hover:bg-muted/30 transition-all text-center group"
+                    >
+                      <div className="p-3.5 rounded-full bg-muted text-muted-foreground group-hover:text-amber-500 group-hover:bg-amber-500/10 transition-colors">
+                        <Upload className="w-6 h-6" />
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-semibold text-foreground">
+                          Click or drag image file here to upload
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Supports PNG, JPG, WEBP up to 10 MB
+                        </p>
+                      </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleImageChange}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {/* Mobile Banner Image */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-amber-500" />
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Mobile Banner Image{" "}
+                        <span className="text-destructive">*</span>
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                      Rec: 672 × 941px (3:4)
+                    </span>
+                  </div>
+
+                  {formData.mobileImage ? (
+                    <div className="relative aspect-[3/4] w-44 mx-auto rounded-xl overflow-hidden border border-border bg-muted group">
+                      <img
+                        src={
+                          typeof formData.mobileImage === "string"
+                            ? formData.mobileImage
+                            : URL.createObjectURL(formData.mobileImage)
+                        }
+                        alt="Mobile Banner Preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-2">
+                        <label
+                          htmlFor="mobile-banner-image-upload"
+                          className="cursor-pointer bg-white text-black px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Upload className="w-3.5 h-3.5" /> Change Mobile Image
+                        </label>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() =>
+                            setFormData((prev) => ({ ...prev, mobileImage: null }))
+                          }
+                          className="h-7 px-3 text-xs cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5 mr-1" /> Remove
+                        </Button>
+                      </div>
+                      <input
+                        id="mobile-banner-image-upload"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleMobileImageChange}
+                      />
+                    </div>
+                  ) : (
+                    <label
+                      htmlFor="mobile-banner-image-upload"
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onDrop={handleMobileImageDrop}
+                      className="flex flex-col items-center justify-center aspect-[3/4] w-44 mx-auto border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors p-4 text-center"
+                    >
+                      <Upload className="w-5 h-5 text-amber-500 mb-1.5" />
+                      <span className="text-xs font-semibold text-foreground">
+                        Upload Mobile Banner Image
+                      </span>
+                      <span className="text-[10px] text-muted-foreground mt-0.5">
+                        Recommended 3:4 ratio (672 × 941 px)
+                      </span>
+                      <input
+                        id="mobile-banner-image-upload"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleMobileImageChange}
+                      />
+                    </label>
+                  )}
+                </div>
+                </div>
+              </CardContent>
+            </Card>
+
           </div>
 
           {/* ─── Right Column: Real-Time Live Preview & Summary (5 cols) ─────── */}
@@ -1062,19 +1104,22 @@ export default function EditBanner() {
                         </div>
                       )}
 
-                      {/* Dark Gradient Overlay for Readability */}
-                      <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-transparent pointer-events-none" />
-
                       {/* Hero Content Overlay */}
-                      <div className="absolute inset-0 p-5 sm:p-6 flex flex-col justify-center max-w-[85%] z-10 items-start text-left">
+                      <div className="absolute inset-0 p-5 sm:p-6 flex flex-col justify-center mx-auto max-w-[85%] z-10 items-center text-center">
                         {/* Title */}
-                        <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight leading-tight drop-shadow-sm mb-1.5 line-clamp-2">
+                        <h2
+                          style={{ fontFamily: "'Briem Hand', cursive" }}
+                          className="text-lg sm:text-xl font-extrabold text-[#0D03AE] tracking-tight leading-tight mb-1.5 line-clamp-2"
+                        >
                           {formData.title || "Your Hero Slide Title"}
                         </h2>
 
                         {/* Subtitle */}
                         {formData.subtitle && (
-                          <p className="text-xs text-gray-200 line-clamp-2 mb-4 drop-shadow-xs max-w-sm">
+                          <p
+                            style={{ fontFamily: "'Jost', sans-serif" }}
+                            className="text-xs text-[#1E1B18]/80 line-clamp-2 mb-4 max-w-sm"
+                          >
                             {formData.subtitle}
                           </p>
                         )}
@@ -1084,7 +1129,8 @@ export default function EditBanner() {
                           <div>
                             <button
                               type="button"
-                              className="px-4 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer flex items-center gap-1.5 bg-amber-500 text-white hover:bg-amber-600 shadow-md shadow-amber-500/25"
+                              style={{ fontFamily: "'Jost', sans-serif" }}
+                              className="px-4 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer flex items-center gap-1.5 bg-[#0D03AE] text-white hover:bg-[#090280] shadow-md shadow-[#0D03AE]/25"
                             >
                               {formData.buttonText}
                               <ExternalLink className="w-3 h-3" />
@@ -1116,12 +1162,17 @@ export default function EditBanner() {
 
                     {/* Mobile Banner Canvas */}
                     <div className="relative aspect-3/4 w-full overflow-hidden flex items-center bg-slate-900">
-                      {formData.image ? (
+                      {formData.mobileImage || formData.image ? (
                         <img
                           src={
-                            typeof formData.image === "string"
-                              ? formData.image
-                              : URL.createObjectURL(formData.image)
+                            typeof (formData.mobileImage || formData.image) ===
+                            "string"
+                              ? ((formData.mobileImage ||
+                                  formData.image) as string)
+                              : URL.createObjectURL(
+                                  (formData.mobileImage ||
+                                    formData.image) as File,
+                                )
                           }
                           alt="Mobile Preview"
                           className="w-full h-full object-cover"
@@ -1130,33 +1181,10 @@ export default function EditBanner() {
                         <div className="w-full h-full bg-gradient-to-b from-slate-950 to-slate-900 flex flex-col items-center justify-center text-slate-500 gap-2 p-4 text-center">
                           <Smartphone className="w-8 h-8 opacity-30" />
                           <p className="text-[11px] text-slate-400">
-                            Provide a banner image to preview mobile rendering.
+                            Provide a mobile banner image to preview mobile rendering.
                           </p>
                         </div>
                       )}
-
-                      {/* Dark Gradient Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
-
-                      {/* Content Overlay */}
-                      <div className="absolute inset-0 p-4 flex flex-col justify-end text-left z-10 pb-6">
-                        <h3 className="text-sm font-extrabold text-white leading-tight mb-1 line-clamp-2">
-                          {formData.title || "Hero Headline"}
-                        </h3>
-                        {formData.subtitle && (
-                          <p className="text-[11px] text-gray-300 line-clamp-2 mb-3">
-                            {formData.subtitle}
-                          </p>
-                        )}
-                        {formData.buttonText && (
-                          <button
-                            type="button"
-                            className="px-3 py-1 text-[11px] font-bold rounded-full w-fit bg-amber-500 text-white shadow-sm"
-                          >
-                            {formData.buttonText}
-                          </button>
-                        )}
-                      </div>
 
                       {/* Badge in mobile */}
                       <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/60 text-[9px] text-white font-mono">

@@ -8,6 +8,7 @@ import {
   SquarePen,
   Calendar,
   Eye,
+  Loader2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -445,8 +446,18 @@ export default function SizeCharts() {
 
   useEffect(() => {
     dispatch(getAllSizeCharts(formVar.keyword, formVar.limit, formVar.offset));
-    dispatch(getAllSize("", 0, 0, ""));
-  }, []);
+  }, [dispatch]);
+
+  if (sizeChartsVar.status === "loading") {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] w-full gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading size charts...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

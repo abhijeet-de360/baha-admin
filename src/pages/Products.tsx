@@ -7,9 +7,8 @@ import {
   SquarePen,
   Eye,
   Filter,
-  Sparkles,
-  Loader2,
-  Trash2,
+  Sparkles, Trash2,
+  Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,8 +31,6 @@ import {
   getAllProducts,
 } from "@/store/productSlice";
 import type { AppDispatch, RootState } from "@/store/store";
-import { getAllCategories } from "@/store/categorySlice";
-import { getAllSize } from "@/store/sizeSlice";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -197,21 +194,28 @@ export default function Products() {
 
   // Load products on mount
   useEffect(() => {
-    Promise.all([
-      dispatch(
-        getAllProducts(
-          formVar.keyword,
-          formVar.limit,
-          formVar.offset,
-          formVar.status,
-          formVar.category,
-          formVar.size,
-        ),
+    dispatch(
+      getAllProducts(
+        formVar.keyword,
+        formVar.limit,
+        formVar.offset,
+        formVar.status,
+        formVar.category,
+        formVar.size,
       ),
-      dispatch(getAllCategories("", 0, 0, "")),
-      dispatch(getAllSize("", 0, 0, "")),
-    ]);
-  }, []);
+    );
+  }, [dispatch]);
+
+  if (productsVar.status === "loading") {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] w-full gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading products...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 max-w-full mx-auto">
@@ -333,7 +337,7 @@ export default function Products() {
 
         {/* Product List: Mobile/Tablet Cards (< md) & Desktop Table (>= md) */}
         <CardContent className="p-0">
-          {productsVar.status !== "loading" && productsVar.products.length === 0 ? (
+          {productsVar.products.length === 0 ? (
             <div className="py-16 text-center space-y-3">
               <div className="p-4 rounded-full bg-muted inline-block text-muted-foreground">
                 <Package className="h-8 w-8" />
@@ -640,13 +644,12 @@ export default function Products() {
                           {/* Total Stock Column */}
                           <TableCell className="py-4 px-6">
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                totalStock === 0
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${totalStock === 0
                                   ? "bg-destructive/10 text-destructive border-destructive/20"
                                   : totalStock <= 10
                                     ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
                                     : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                              }`}
+                                }`}
                             >
                               {totalStock} units
                             </span>

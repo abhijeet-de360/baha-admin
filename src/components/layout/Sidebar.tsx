@@ -29,8 +29,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-import bigLogo from "@/assets/big-logo.png";
-import smallLogo from "@/assets/small-logo.png";
+import bigLogo from "@/assets/logo.webp";
+import smallLogo from "@/assets/logo.webp";
 
 interface NavItem {
   label: string;
