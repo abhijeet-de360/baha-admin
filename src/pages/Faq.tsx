@@ -177,14 +177,6 @@ export default function FaqPage() {
               <CardContent className="p-5 md:p-6 space-y-3">
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1.5 flex-1 min-w-0">
-                    <Badge
-                      variant={
-                        faq.status === "active" ? "success" : "secondary"
-                      }
-                      className="uppercase"
-                    >
-                      {faq.status}
-                    </Badge>
                     <h3 className="text-sm font-bold text-foreground leading-snug">
                       {faq.question}
                     </h3>
@@ -264,25 +256,6 @@ export default function FaqPage() {
 
             <div className="space-y-4 py-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Status Select */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    Status
-                  </label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) =>
-                      handleInputChange("status", e.target.value)
-                    }
-                    className="w-full h-10 px-3 rounded-xl border border-input bg-background text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
-                  >
-                    {STATUS.map((stat) => (
-                      <option key={stat.value} value={stat.value}>
-                        {stat.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
 
                 {/* Order Input */}
                 <div className="space-y-1.5">

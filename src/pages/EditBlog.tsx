@@ -147,10 +147,29 @@ export default function EditBlog() {
       return;
     }
 
-    setFormData((prev) => ({
-      ...prev,
-      image: file,
-    }));
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.width / img.height;
+      URL.revokeObjectURL(objectUrl);
+      if (Math.abs(ratio - 16 / 9) > 0.08) {
+        warningHandler(
+          "Blog cover image must be in 16:9 aspect ratio (e.g., 1920×1080 px).",
+        );
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+      setFormData((prev) => ({
+        ...prev,
+        image: file,
+      }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      warningHandler("Invalid image file.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+    img.src = objectUrl;
   };
 
   const handleClearImage = () => {

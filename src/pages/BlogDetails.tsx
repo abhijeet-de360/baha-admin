@@ -368,30 +368,6 @@ export default function BlogDetails() {
                 </p>
               </div>
 
-              {/* Google SERP Snippet Preview */}
-              <div className="pt-2 border-t border-border/60 space-y-1.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block">
-                  Google Search Result Preview
-                </span>
-                <div className="p-3.5 rounded-2xl bg-muted/30 border border-border space-y-1 text-left font-sans">
-                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground truncate font-mono">
-                    <span className="w-3 h-3 rounded-full bg-primary/20 text-primary flex items-center justify-center text-[8px] font-bold">
-                      B
-                    </span>
-                    <span className="truncate">
-                      yourstore.com &gt; blog &gt; {blog?.slug}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-semibold text-blue-600 dark:text-blue-400 line-clamp-1">
-                    {blog?.metaTitle || blog?.title || "Untitled Blog"} | Baha Store
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                    {blog?.metaDescription ||
-                      plainText.slice(0, 140) ||
-                      "Explore this blog article on our store."}
-                  </p>
-                </div>
-              </div>
             </CardContent>
           </Card>
 
