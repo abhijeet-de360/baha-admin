@@ -61,7 +61,7 @@ async function getAllColors(
 ) {
   return await axios.get(
     colorUrl +
-      `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
+    `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
     {
       headers: await authHeader(),
     },
@@ -121,7 +121,7 @@ async function getAllSizes(
 ) {
   return await axios.get(
     sizeUrl +
-      `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
+    `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
   );
 }
 
@@ -169,7 +169,7 @@ async function getAllCoupons(
 ) {
   return await axios.get(
     couponUrl +
-      `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
+    `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
   );
 }
 
@@ -203,7 +203,7 @@ async function getAllCategories(
 ) {
   return await axios.get(
     categoryUrl +
-      `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
+    `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}`,
   );
 }
 
@@ -236,7 +236,7 @@ async function getAllSubCategories(
 ) {
   return await axios.get(
     subCategoryUrl +
-      `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}&categoryId=${categoryId}`,
+    `/list?keyword=${keyword}&limit=${limit}&offset=${offset}&status=${status}&categoryId=${categoryId}`,
   );
 }
 
@@ -414,6 +414,30 @@ async function getBlogById(id: string) {
   });
 }
 
+async function getNewsletterList() {
+  return await axios.get(`${rootUrl}/newsletter/list`, {
+    headers: authHeader(),
+  });
+}
+
+async function getContactUsList() {
+  return await axios.get(`${rootUrl}/contactUs/list`, {
+    headers: authHeader(),
+  });
+}
+
+async function getHomePageBuilder() {
+  return await axios.get(`${rootUrl}/homePageBuilder/get`, {
+    headers: authHeader(),
+  });
+}
+
+async function updateHomePageBuilder(data: any) {
+  return await axios.put(`${rootUrl}/homePageBuilder/update`, data, {
+    headers: authHeader(),
+  });
+}
+
 export const service = {
   loginUser,
   getProfile,
@@ -467,5 +491,9 @@ export const service = {
   updateBlog,
   getAllBlogs,
   deleteBlog,
-  getBlogById
+  getBlogById,
+  getNewsletterList,
+  getContactUsList,
+  getHomePageBuilder,
+  updateHomePageBuilder
 };

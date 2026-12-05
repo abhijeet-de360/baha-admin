@@ -9,6 +9,7 @@ import {
   Upload,
   X,
   Image as ImageIcon,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -144,6 +145,17 @@ export default function Testimonials() {
     }
   }, []);
 
+  if (testimonialVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading testimonials...
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 md:space-y-8 w-full font-sans pb-16">
       {/* Page Header */}
@@ -211,15 +223,6 @@ export default function Testimonials() {
                       </p>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={t.status === "active" ? "success" : "secondary"}
-                      className="uppercase"
-                    >
-                      {t.status}
-                    </Badge>
-                  </div>
                 </div>
 
                 {/* Rating Stars */}
@@ -227,11 +230,10 @@ export default function Testimonials() {
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Star
                       key={star}
-                      className={`h-4 w-4 ${
-                        star <= t.rating
-                          ? "fill-amber-400 text-amber-400"
-                          : "text-muted-foreground/30"
-                      }`}
+                      className={`h-4 w-4 ${star <= t.rating
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-muted-foreground/30"
+                        }`}
                     />
                   ))}
                 </div>
@@ -373,35 +375,13 @@ export default function Testimonials() {
                         className="cursor-pointer p-0.5 transition-transform hover:scale-110"
                       >
                         <Star
-                          className={`h-6 w-6 ${
-                            star <= formData.rating
-                              ? "fill-amber-400 text-amber-400"
-                              : "text-muted-foreground/30"
-                          }`}
+                          className={`h-6 w-6 ${star <= formData.rating
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-muted-foreground/30"
+                            }`}
                         />
                       </button>
                     ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    Status
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={formData.status}
-                      onChange={(e) =>
-                        handleInputChange("status", e.target.value)
-                      }
-                      className="h-10 w-full appearance-none rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
-                    >
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground">
-                      <span className="text-xs">▼</span>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -477,13 +457,19 @@ export default function Testimonials() {
 
               {/* Review Content */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                  Testimonial Review Content{" "}
-                  <span className="text-destructive">*</span>
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    Testimonial Review Content{" "}
+                    <span className="text-destructive">*</span>
+                  </label>
+                  <span className="text-[11px] text-muted-foreground">
+                    {formData.review.length}/120
+                  </span>
+                </div>
                 <textarea
                   placeholder="Write customer feedback text..."
                   value={formData.review}
+                  maxLength={120}
                   onChange={(e) => handleInputChange("review", e.target.value)}
                   rows={4}
                   className="w-full p-3 rounded-xl border border-input bg-background text-xs font-medium focus:outline-none focus:ring-1 focus:ring-ring resize-y text-foreground placeholder:text-muted-foreground/40"

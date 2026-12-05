@@ -6,6 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   HelpCircle,
+  Mail,
+  MessageSquare,
+  LayoutTemplate,
   BookOpen,
   Ruler,
   FolderTree,
@@ -137,6 +140,24 @@ const navItems: NavItem[] = [
     iconColor: "text-emerald-500",
   },
   {
+    label: "Newsletter",
+    path: "/newsletter",
+    icon: Mail,
+    iconColor: "text-indigo-500",
+  },
+  {
+    label: "Contact Us",
+    path: "/contact-us",
+    icon: MessageSquare,
+    iconColor: "text-rose-500",
+  },
+  {
+    label: "Home Page Builder",
+    path: "/home-page-builder",
+    icon: LayoutTemplate,
+    iconColor: "text-violet-500",
+  },
+  {
     label: "Settings",
     path: "/settings",
     icon: Settings,
@@ -195,11 +216,10 @@ export default function Sidebar({
             <Button
               key={item.path}
               variant={isActive ? "secondary" : "ghost"}
-              className={`w-full gap-3 text-sm font-medium transition-all ${
-                collapsed
-                  ? "justify-center px-0 h-10 w-10 mx-auto flex"
-                  : "justify-start px-3"
-              }`}
+              className={`w-full gap-3 text-sm font-medium transition-all ${collapsed
+                ? "justify-center px-0 h-10 w-10 mx-auto flex"
+                : "justify-start px-3"
+                }`}
               onClick={() => handleNavClick(item.path)}
             >
               <IconComponent className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
@@ -236,9 +256,8 @@ export default function Sidebar({
 
       {/* Mobile Slide-out Drawer */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border flex flex-col h-full transform transition-transform duration-300 ease-in-out md:hidden ${
-          isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border flex flex-col h-full transform transition-transform duration-300 ease-in-out md:hidden ${isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+          }`}
       >
         <div className="flex flex-col h-full flex-1 min-h-0 overflow-hidden">
           {renderNavContent(false)}
@@ -247,9 +266,8 @@ export default function Sidebar({
 
       {/* Desktop Sticky Sidebar */}
       <aside
-        className={`hidden md:flex relative border-r border-border bg-card/60 backdrop-blur-md flex-col shrink-0 h-screen sticky top-0 z-40 transition-all duration-300 ${
-          isCollapsed ? "w-20" : "w-64"
-        }`}
+        className={`hidden md:flex relative border-r border-border bg-card/60 backdrop-blur-md flex-col shrink-0 h-screen sticky top-0 z-40 transition-all duration-300 ${isCollapsed ? "w-20" : "w-64"
+          }`}
       >
         {/* Floating Toggle Button - z-50 to float above Header */}
         <button

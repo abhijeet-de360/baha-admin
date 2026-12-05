@@ -5,6 +5,7 @@ import {
   SquarePen,
   Trash2,
   MessageSquare,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -127,6 +128,17 @@ export default function FaqPage() {
       dispatch(getAllFaq());
     }
   }, []);
+
+  if (faqVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading FAQs...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 md:space-y-8 w-full font-sans pb-16">

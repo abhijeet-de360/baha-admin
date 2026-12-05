@@ -12,6 +12,7 @@ import {
   AlertCircle,
   ExternalLink,
   Calendar,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,25 +96,69 @@ export default function Banners() {
   const getStatusBadge = (status: any) => {
     switch (status?.toLowerCase?.() || status) {
       case "active":
-        return (
+        if (bannerVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading banners...
+        </p>
+      </div>
+    );
+  }
+
+  return (
           <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 border-emerald-500/30 gap-1">
             <CheckCircle2 className="w-3 h-3" /> Active
           </Badge>
         );
       case "inactive":
-        return (
+        if (bannerVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading banners...
+        </p>
+      </div>
+    );
+  }
+
+  return (
           <Badge className="bg-slate-500/15 text-slate-600 dark:text-slate-400 hover:bg-slate-500/25 border-slate-500/30 gap-1">
             <AlertCircle className="w-3 h-3" /> Inactive
           </Badge>
         );
       case "scheduled":
-        return (
+        if (bannerVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading banners...
+        </p>
+      </div>
+    );
+  }
+
+  return (
           <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25 border-amber-500/30 gap-1">
             <Clock className="w-3 h-3" /> Scheduled
           </Badge>
         );
       default:
-        return (
+        if (bannerVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading banners...
+        </p>
+      </div>
+    );
+  }
+
+  return (
           <Badge className="bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30 gap-1 capitalize">
             {status || "Unknown"}
           </Badge>
@@ -124,6 +169,17 @@ export default function Banners() {
   useEffect(() => {
     dispatch(getAllBanners("", ""));
   }, []);
+
+  if (bannerVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading banners...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 max-w-full mx-auto">

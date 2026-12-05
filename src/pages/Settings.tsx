@@ -247,6 +247,17 @@ export default function Settings() {
     }
   };
 
+  if (settingsVar.status === "loading") {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          Loading settings...
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 w-full mx-auto font-sans pb-16">
       {/* Header Banner */}

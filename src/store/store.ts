@@ -13,6 +13,9 @@ import bannerReducer from "./bannerSlice";
 import testimonialReducer from "./testimonialSlice";
 import loaderReducer from "./loader";
 import blogReducer from "./blogSlice";
+import newsletterReducer from "./newsletterSlice";
+import contactUsReducer from "./contactUsSlice";
+import homePageBuilderReducer from "./homePageBuilderSlice";
 
 export const store = configureStore({
   reducer: {
@@ -30,6 +33,9 @@ export const store = configureStore({
     banner: bannerReducer,
     testimonial: testimonialReducer,
     blog: blogReducer,
+    newsletter: newsletterReducer,
+    contactUs: contactUsReducer,
+    homePageBuilder: homePageBuilderReducer,
   },
 });
 
