@@ -9,6 +9,7 @@ import {
   Mail,
   MessageSquare,
   LayoutTemplate,
+  Film,
   BookOpen,
   Ruler,
   FolderTree,
@@ -156,6 +157,12 @@ const navItems: NavItem[] = [
     path: "/home-page-builder",
     icon: LayoutTemplate,
     iconColor: "text-violet-500",
+  },
+  {
+    label: "Reels",
+    path: "/reels",
+    icon: Film,
+    iconColor: "text-pink-500",
   },
   {
     label: "Settings",

@@ -23,6 +23,7 @@ import Testimonials from "@/pages/Testimonials";
 import Newsletter from "@/pages/Newsletter";
 import ContactUs from "@/pages/ContactUs";
 import HomePageBuilder from "@/pages/HomePageBuilder";
+import Reels from "@/pages/Reels";
 import Customers from "@/pages/Customers";
 import Banners from "@/pages/Banners";
 import Coupons from "@/pages/Coupons";
@@ -90,6 +91,7 @@ export default function App() {
             <Route path="/newsletter" element={<Newsletter />} />
             <Route path="/contact-us" element={<ContactUs />} />
             <Route path="/home-page-builder" element={<HomePageBuilder />} />
+            <Route path="/reels" element={<Reels />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
         </Routes>

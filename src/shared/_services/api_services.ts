@@ -438,6 +438,30 @@ async function updateHomePageBuilder(data: any) {
   });
 }
 
+async function createReel(data: FormData) {
+  return await axios.post(`${rootUrl}/reel/create`, data, {
+    headers: authHeader(),
+  });
+}
+
+async function getReelList() {
+  return await axios.get(`${rootUrl}/reel/list`, {
+    headers: authHeader(),
+  });
+}
+
+async function deleteReel(id: string) {
+  return await axios.delete(`${rootUrl}/reel/delete/${id}`, {
+    headers: authHeader(),
+  });
+}
+
+async function updateReel(id: string, data: FormData) {
+  return await axios.put(`${rootUrl}/reel/update/${id}`, data, {
+    headers: authHeader(),
+  });
+}
+
 export const service = {
   loginUser,
   getProfile,
@@ -495,5 +519,9 @@ export const service = {
   getNewsletterList,
   getContactUsList,
   getHomePageBuilder,
-  updateHomePageBuilder
+  updateHomePageBuilder,
+  createReel,
+  getReelList,
+  deleteReel,
+  updateReel
 };
