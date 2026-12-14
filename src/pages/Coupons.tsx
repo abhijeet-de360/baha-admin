@@ -3,7 +3,7 @@ import InfiniteScroll from 'react-infinite-scroll-component'
 import {
   Ticket, Plus, Search, SquarePen, Trash2, Eye, Copy, Check, CheckCircle2,
   AlertTriangle, Filter, Sparkles, Percent,
-  Truck, Tag, Calendar, Layers, Clock, AlertCircle
+  Truck, Tag, Calendar, Layers, Clock, AlertCircle, Loader2
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,11 +13,35 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { type Coupon, INITIAL_COUPONS } from '@/data/mockCoupons'
 import { useDispatch, useSelector } from 'react-redux'
 import type { RootState, AppDispatch } from '@/store/store'
-import { getAllCoupons } from '@/store/couponSlice';
+import { getAllCoupons, addCoupon, updateCoupon, deleteCoupon } from '@/store/couponSlice';
 
 export default function Coupons() {
-  const { coupons, total } = useSelector((state: RootState) => state.coupon);
+  const { coupons: rawCoupons } = useSelector((state: RootState) => state.coupon);
   const dispatch = useDispatch<AppDispatch>()
+
+  useEffect(() => {
+    dispatch(getAllCoupons('', 50, 0, ''))
+  }, [dispatch])
+
+  const coupons: Coupon[] = useMemo(() => {
+    return (rawCoupons || []).map((c: any) => ({
+      id: c._id,
+      code: c.code || '',
+      description: c.description || '',
+      discountType:
+        c.discountType === 'free-shipping' ? 'free_shipping' : (c.discountType || 'percentage'),
+      discountValue: Number(c.discountValue ?? 0),
+      minSpend: Number(c.minOrderSpend ?? 0),
+      maxDiscount: c.maxCapDiscount ?? undefined,
+      usageLimit: c.totalUsageLimit ?? null,
+      usedCount: Number(c.usedCount ?? 0),
+      perCustomerLimit: Number(c.limitPerCustomer ?? 1),
+      startDate: c.startDate ? String(c.startDate).split('T')[0] : '',
+      endDate: c.endDate ? String(c.endDate).split('T')[0] : '',
+      status: c.status === 'inactive' ? 'Draft' : 'Active',
+      applicableCategories: ['All Categories'],
+    }))
+  }, [rawCoupons])
 
   // const [coupons, setCoupons] = useState<Coupon[]>(INITIAL_COUPONS)
   const [searchQuery, setSearchQuery] = useState('')
@@ -47,10 +71,12 @@ export default function Coupons() {
   const [formMaxDiscount, setFormMaxDiscount] = useState<number | ''>('')
   const [formUsageLimit, setFormUsageLimit] = useState<number | ''>('')
   const [formPerCustomerLimit, setFormPerCustomerLimit] = useState<number>(1)
+  const [formCustomerType, setFormCustomerType] = useState<'all' | 'new' | 'old'>('all')
   const [formStartDate, setFormStartDate] = useState('')
   const [formEndDate, setFormEndDate] = useState('')
   const [formStatus, setFormStatus] = useState<'Active' | 'Scheduled' | 'Expired' | 'Draft'>('Active')
   const [formError, setFormError] = useState<string | null>(null)
+  const [isSavingCoupon, setIsSavingCoupon] = useState(false)
 
   // Toast & Copy Notification State
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -79,6 +105,7 @@ export default function Coupons() {
     setFormMaxDiscount('')
     setFormUsageLimit('')
     setFormPerCustomerLimit(1)
+    setFormCustomerType('all')
     
     const today = new Date().toISOString().split('T')[0]
     const nextMonth = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
@@ -100,6 +127,8 @@ export default function Coupons() {
     setFormMaxDiscount(coup.maxDiscount !== undefined ? coup.maxDiscount : '')
     setFormUsageLimit(coup.usageLimit !== null ? coup.usageLimit : '')
     setFormPerCustomerLimit(coup.perCustomerLimit)
+    const rawCoupon = rawCoupons.find((c: any) => c._id === coup.id)
+    setFormCustomerType((rawCoupon?.customerType as 'all' | 'new' | 'old') || 'all')
     setFormStartDate(coup.startDate)
     setFormEndDate(coup.endDate)
     setFormStatus(coup.status)
@@ -108,8 +137,9 @@ export default function Coupons() {
   }
 
   // Save Coupon (Create / Update)
-  const handleSaveCoupon = (e: React.FormEvent) => {
+  const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isSavingCoupon) return
     setFormError(null)
 
     if (!formCode.trim()) {
@@ -117,60 +147,44 @@ export default function Coupons() {
       return
     }
 
+    setIsSavingCoupon(true)
     const uppercaseCode = formCode.trim().toUpperCase().replace(/\s+/g, '')
-
-    if (editingCoupon) {
-      setCoupons((prev) =>
-        prev.map((item) =>
-          item.id === editingCoupon.id
-            ? {
-                ...item,
-                code: uppercaseCode,
-                description: formDescription.trim(),
-                discountType: formDiscountType,
-                discountValue: formDiscountType === 'free_shipping' ? 0 : Number(formDiscountValue),
-                minSpend: Number(formMinSpend) || 0,
-                maxDiscount: formMaxDiscount === '' ? undefined : Number(formMaxDiscount),
-                usageLimit: formUsageLimit === '' ? null : Number(formUsageLimit),
-                perCustomerLimit: Number(formPerCustomerLimit) || 1,
-                startDate: formStartDate,
-                endDate: formEndDate,
-                status: formStatus,
-              }
-            : item
-        )
-      )
-      showNotification(`Coupon "${uppercaseCode}" updated successfully!`)
-    } else {
-      const newCoup: Coupon = {
-        id: `coup-${Date.now()}`,
-        code: uppercaseCode,
-        description: formDescription.trim(),
-        discountType: formDiscountType,
-        discountValue: formDiscountType === 'free_shipping' ? 0 : Number(formDiscountValue),
-        minSpend: Number(formMinSpend) || 0,
-        maxDiscount: formMaxDiscount === '' ? undefined : Number(formMaxDiscount),
-        usageLimit: formUsageLimit === '' ? null : Number(formUsageLimit),
-        usedCount: 0,
-        perCustomerLimit: Number(formPerCustomerLimit) || 1,
-        startDate: formStartDate,
-        endDate: formEndDate,
-        status: formStatus,
-        applicableCategories: ['All Categories'],
-      }
-      // setCoupons((prev) => [newCoup, ...prev])
-      showNotification(`Coupon "${uppercaseCode}" created successfully!`)
+    const payload = {
+      code: uppercaseCode,
+      description: formDescription.trim(),
+      discountType: formDiscountType === 'free_shipping' ? 'free-shipping' : formDiscountType,
+      discountValue: formDiscountType === 'free_shipping' ? 0 : Number(formDiscountValue),
+      minOrderSpend: Number(formMinSpend) || 0,
+      maxCapDiscount: formMaxDiscount === '' ? undefined : Number(formMaxDiscount),
+      totalUsageLimit: formUsageLimit === '' ? undefined : Number(formUsageLimit),
+      limitPerCustomer: Number(formPerCustomerLimit) || 1,
+      customerType: formCustomerType,
+      startDate: formStartDate,
+      endDate: formEndDate,
+      status: formStatus === 'Active' ? 'active' : 'inactive',
     }
 
-    setIsModalOpen(false)
+    const ok = editingCoupon
+      ? await dispatch(updateCoupon(editingCoupon.id, payload))
+      : await dispatch(addCoupon(payload))
+
+    setIsSavingCoupon(false)
+    if (ok) {
+      showNotification(
+        `Coupon "${uppercaseCode}" ${editingCoupon ? 'updated' : 'created'} successfully!`
+      )
+      setIsModalOpen(false)
+    }
   }
 
   // Confirm Delete
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingCoupon) return
-    setCoupons((prev) => prev.filter((item) => item.id !== deletingCoupon.id))
-    showNotification(`Coupon "${deletingCoupon.code}" deleted successfully!`)
-    setDeletingCoupon(null)
+    const ok = await dispatch(deleteCoupon(deletingCoupon.id))
+    if (ok) {
+      showNotification(`Coupon "${deletingCoupon.code}" deleted successfully!`)
+      setDeletingCoupon(null)
+    }
   }
 
   // Filter Logic
@@ -249,9 +263,6 @@ export default function Coupons() {
         )
     }
   }
-
-  const totalRedemptions = coupons.reduce((acc, c) => acc + c.usedCount, 0)
-  const activeCount = coupons.filter((c) => c.status === 'active').length
 
   useEffect(() => {
     if (coupons.length <= 0) {
@@ -709,6 +720,33 @@ export default function Coupons() {
                 </div>
               </div>
 
+              {/* Customer Eligibility */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Customer Eligibility
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { value: 'all', label: 'All Customers' },
+                    { value: 'new', label: 'New Customers' },
+                    { value: 'old', label: 'Old Customers' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setFormCustomerType(opt.value as 'all' | 'new' | 'old')}
+                      className={`h-9 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                        formCustomerType === opt.value
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-background text-muted-foreground border-input hover:text-foreground'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Description */}
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -735,9 +773,19 @@ export default function Coupons() {
               </Button>
               <Button
                 type="submit"
-                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-5 cursor-pointer"
+                disabled={isSavingCoupon}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl px-5 cursor-pointer disabled:opacity-60"
               >
-                {editingCoupon ? 'Update Coupon' : 'Save Coupon'}
+                {isSavingCoupon ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                    Saving...
+                  </>
+                ) : editingCoupon ? (
+                  'Update Coupon'
+                ) : (
+                  'Save Coupon'
+                )}
               </Button>
             </DialogFooter>
           </form>

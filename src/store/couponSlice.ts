@@ -19,6 +19,7 @@ export interface COUPON {
   maxCapDiscount?: number;
   totalUsageLimit?: number;
   limitPerCustomer: number;
+  customerType?: "all" | "new" | "old";
   startDate: Date;
   endDate: Date;
   status: "active" | "inactive" | "deleted";
@@ -120,5 +121,59 @@ export function getAllCoupons(
         dispatch(setLoading(false));
         errorHandler(error?.response);
       });
+  };
+}
+
+export function addCoupon(data: object) {
+  return async function addCouponThunk(dispatch: AppDispatch) {
+    dispatch(setLoading(true));
+    try {
+      const res = await service.addCoupon(data);
+      const created = res?.data?.data ?? res?.data;
+      if (created?._id) {
+        dispatch(addCouponSuccess(created));
+      }
+      dispatch(setLoading(false));
+      return true;
+    } catch (error: any) {
+      dispatch(setLoading(false));
+      errorHandler(error?.response);
+      return false;
+    }
+  };
+}
+
+export function updateCoupon(id: string, data: object) {
+  return async function updateCouponThunk(dispatch: AppDispatch) {
+    dispatch(setLoading(true));
+    try {
+      const res = await service.updateCoupon(id, data);
+      const updated = res?.data?.data ?? res?.data;
+      if (updated?._id) {
+        dispatch(updateCouponSuccess(updated));
+      }
+      dispatch(setLoading(false));
+      return true;
+    } catch (error: any) {
+      dispatch(setLoading(false));
+      errorHandler(error?.response);
+      return false;
+    }
+  };
+}
+
+export function deleteCoupon(id: string) {
+  return async function deleteCouponThunk(dispatch: AppDispatch) {
+    dispatch(setLoading(true));
+    try {
+      await service.deleteCoupon(id);
+      dispatch(deleteCouponSuccess(id));
+      dispatch(setLoading(false));
+      return true;
+    } catch (error: any) {
+      dispatch(setLoading(false));
+      errorHandler(error?.response);
+      return false;
+    }
   };
 }
