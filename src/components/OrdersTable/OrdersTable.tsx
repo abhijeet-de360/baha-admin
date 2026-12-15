@@ -1,4 +1,7 @@
 import { useState, useMemo } from 'react'
+import { useDispatch } from 'react-redux'
+import type { AppDispatch } from '@/store/store'
+import { downloadOrderInvoice } from '@/store/orderSlice'
 import InfiniteScroll from 'react-infinite-scroll-component'
 import {
   ShoppingBag,
@@ -123,6 +126,7 @@ export default function OrdersTable({
   searchPlaceholder = 'Search by Order #, Customer Name, Email...',
   emptyMessage = 'No orders match your search query or selected filter options. Try resetting your search terms.',
 }: OrdersTableProps) {
+  const dispatch = useDispatch<AppDispatch>()
   const navigate = useNavigate()
 
   // Filter / sort state
@@ -208,8 +212,7 @@ export default function OrdersTable({
   }
 
   const handleOpenInvoice = (order: Order) => {
-    setSelectedOrder(order)
-    setIsInvoiceModalOpen(true)
+    dispatch(downloadOrderInvoice(order.orderNumber))
   }
 
   return (

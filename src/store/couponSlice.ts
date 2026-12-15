@@ -13,7 +13,7 @@ const STATUS = Object.freeze({
 export interface COUPON {
   _id: string;
   code: string;
-  discountType: "percentage" | "fixed" | "free-shipping";
+  discountType: "percentage" | "fixed" | "freeShipping";
   discountValue: number;
   minOrderSpend: number;
   maxCapDiscount?: number;

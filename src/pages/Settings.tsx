@@ -121,6 +121,9 @@ export default function Settings() {
       codDeliveryFee: 0,
       freeCodDeliveryOn: 0,
       maxFreeCodDeliveryOn: 0,
+      partialCodEnabled: false,
+      partialCodType: "percentage" as "percentage" | "flat",
+      partialCodValue: 0,
     },
     privacyPolicy: "",
     termsConditions: "",
@@ -160,6 +163,12 @@ export default function Settings() {
             settingsVar.settings.paymentInfo?.freeCodDeliveryOn ?? 0,
           maxFreeCodDeliveryOn:
             settingsVar.settings.paymentInfo?.maxFreeCodDeliveryOn ?? 0,
+          partialCodEnabled:
+            settingsVar.settings.paymentInfo?.partialCodEnabled ?? false,
+          partialCodType:
+            settingsVar.settings.paymentInfo?.partialCodType ?? "percentage",
+          partialCodValue:
+            settingsVar.settings.paymentInfo?.partialCodValue ?? 0,
         },
         privacyPolicy: settingsVar.settings.privacyPolicy || "",
         termsConditions: settingsVar.settings.termsConditions || "",
@@ -192,6 +201,9 @@ export default function Settings() {
           Number(settingsForm.paymentInfo.freeCodDeliveryOn) || 0,
         maxFreeCodDeliveryOn:
           Number(settingsForm.paymentInfo.maxFreeCodDeliveryOn) || 0,
+        partialCodEnabled: Boolean(settingsForm.paymentInfo.partialCodEnabled),
+        partialCodType: settingsForm.paymentInfo.partialCodType || "percentage",
+        partialCodValue: Number(settingsForm.paymentInfo.partialCodValue) || 0,
       },
     };
     await dispatch(updateSettings(payload));
@@ -712,6 +724,107 @@ export default function Settings() {
                 </CardContent>
               </Card>
 
+              {/* Partial COD Charges Card */}
+              <Card className="border border-border/80 shadow-2xs bg-card">
+                <CardHeader className="pb-4 border-b border-border/50 flex flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
+                      PARTIAL COD / ADVANCE CHARGES
+                    </span>
+                  </div>
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settingsForm.paymentInfo.partialCodEnabled)}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          paymentInfo: {
+                            ...prev.paymentInfo,
+                            partialCodEnabled: e.target.checked,
+                          },
+                        }))
+                      }
+                      className="h-4 w-4 rounded accent-primary cursor-pointer"
+                    />
+                    <span className="text-xs font-semibold text-foreground">
+                      {settingsForm.paymentInfo.partialCodEnabled ? "Enabled" : "Disabled"}
+                    </span>
+                  </label>
+                </CardHeader>
+                {settingsForm.paymentInfo.partialCodEnabled && (
+                  <CardContent className="pt-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                          PARTIAL CHARGE TYPE
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(
+                            [
+                              { value: "percentage", label: "Percentage (%)" },
+                              { value: "flat", label: "Flat (₹)" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() =>
+                                setSettingsForm((prev) => ({
+                                  ...prev,
+                                  paymentInfo: {
+                                    ...prev.paymentInfo,
+                                    partialCodType: opt.value,
+                                  },
+                                }))
+                              }
+                              className={`h-10 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                                settingsForm.paymentInfo.partialCodType === opt.value
+                                  ? "bg-primary text-primary-foreground border-primary"
+                                  : "bg-background text-muted-foreground border-input hover:text-foreground"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                          {settingsForm.paymentInfo.partialCodType === "percentage"
+                            ? "PARTIAL CHARGE PERCENTAGE (%)"
+                            : "PARTIAL CHARGE FLAT AMOUNT (₹)"}
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max={
+                            settingsForm.paymentInfo.partialCodType === "percentage"
+                              ? "100"
+                              : undefined
+                          }
+                          value={settingsForm.paymentInfo.partialCodValue}
+                          onChange={(e) =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              paymentInfo: {
+                                ...prev.paymentInfo,
+                                partialCodValue: Number(e.target.value),
+                              },
+                            }))
+                          }
+                          className="h-10 bg-background font-mono"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          Amount collected upfront online for Cash on Delivery orders.
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                )}
+              </Card>
+
               {/* Action Bar */}
               <div className="flex items-center justify-between pt-2">
                 <Button
@@ -768,6 +881,107 @@ export default function Settings() {
                     (opened vs unopened), shipping fees, and payment channels.
                   </p>
                 </CardContent>
+              </Card>
+
+              {/* Partial COD Charges Card */}
+              <Card className="border border-border/80 shadow-2xs bg-card">
+                <CardHeader className="pb-4 border-b border-border/50 flex flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
+                      PARTIAL COD / ADVANCE CHARGES
+                    </span>
+                  </div>
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settingsForm.paymentInfo.partialCodEnabled)}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          paymentInfo: {
+                            ...prev.paymentInfo,
+                            partialCodEnabled: e.target.checked,
+                          },
+                        }))
+                      }
+                      className="h-4 w-4 rounded accent-primary cursor-pointer"
+                    />
+                    <span className="text-xs font-semibold text-foreground">
+                      {settingsForm.paymentInfo.partialCodEnabled ? "Enabled" : "Disabled"}
+                    </span>
+                  </label>
+                </CardHeader>
+                {settingsForm.paymentInfo.partialCodEnabled && (
+                  <CardContent className="pt-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                          PARTIAL CHARGE TYPE
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(
+                            [
+                              { value: "percentage", label: "Percentage (%)" },
+                              { value: "flat", label: "Flat (₹)" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() =>
+                                setSettingsForm((prev) => ({
+                                  ...prev,
+                                  paymentInfo: {
+                                    ...prev.paymentInfo,
+                                    partialCodType: opt.value,
+                                  },
+                                }))
+                              }
+                              className={`h-10 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                                settingsForm.paymentInfo.partialCodType === opt.value
+                                  ? "bg-primary text-primary-foreground border-primary"
+                                  : "bg-background text-muted-foreground border-input hover:text-foreground"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                          {settingsForm.paymentInfo.partialCodType === "percentage"
+                            ? "PARTIAL CHARGE PERCENTAGE (%)"
+                            : "PARTIAL CHARGE FLAT AMOUNT (₹)"}
+                        </label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max={
+                            settingsForm.paymentInfo.partialCodType === "percentage"
+                              ? "100"
+                              : undefined
+                          }
+                          value={settingsForm.paymentInfo.partialCodValue}
+                          onChange={(e) =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              paymentInfo: {
+                                ...prev.paymentInfo,
+                                partialCodValue: Number(e.target.value),
+                              },
+                            }))
+                          }
+                          className="h-10 bg-background font-mono"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          Amount collected upfront online for Cash on Delivery orders.
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                )}
               </Card>
 
               {/* Action Bar */}

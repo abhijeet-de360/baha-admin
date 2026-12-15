@@ -5,6 +5,8 @@ import faqReducer from "./faqSlice";
 import sizeReducer from "./sizeSlice";
 import settingsReducer from "./settingsSlice";
 import couponReducer from "./couponSlice";
+import orderReducer from "./orderSlice";
+import customerReducer from "./customerSlice";
 import categoryReducer from "./categorySlice";
 import subCategoryReducer from "./subCategorySlice";
 import sizeChartReducer from "./sizeChartSlice";
@@ -27,6 +29,8 @@ export const store = configureStore({
     size: sizeReducer,
     settings: settingsReducer,
     coupon: couponReducer,
+    order: orderReducer,
+    customer: customerReducer,
     category: categoryReducer,
     subCategory: subCategoryReducer,
     sizeChart: sizeChartReducer,

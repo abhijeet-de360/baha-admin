@@ -16,6 +16,11 @@ export interface PaymentInfo {
   prepaidDeliveryFee: number;
   freePrepaidDeliveryOn: number;
   codDeliveryFee: number;
+  freeCodDeliveryOn?: number;
+  maxFreeCodDeliveryOn?: number;
+  partialCodEnabled?: boolean;
+  partialCodType?: "percentage" | "flat";
+  partialCodValue?: number;
   freeCodDeliveryOn: number;
   maxFreeCodDeliveryOn: number;
 }

@@ -1,25 +1,14 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getStoredCustomers, type Customer } from "@/data/mockCustomers";
-import { getStoredOrders, type Order } from "@/data/mockOrders";
-import {
-  User,
-  Mail,
-  Phone,
-  MapPin,
-  ShoppingBag,
-  DollarSign,
-  CalendarDays,
-  Clock,
-  FileText,
-  Star,
-  ArrowLeft,
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { type Customer } from "@/data/mockCustomers";
+import {  User,  Mail,  Phone,  MapPin,  ShoppingBag,  DollarSign,  CalendarDays,  Clock,  FileText,  Star,  ArrowLeft,  Loader2,} from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import type { AppDispatch, RootState } from "@/store/store";
+import { getCustomerById } from "@/store/customerSlice";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import OrdersTable from "@/components/OrdersTable/OrdersTable";
 
 const STATUS_STYLES: Record<string, string> = {
   Active: "bg-emerald-500/15 text-emerald-500 border-emerald-500/30",
@@ -47,22 +36,56 @@ function getInitials(name: string) {
 export default function CustomerDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-
-  const [customer, setCustomer] = useState<Customer | null>(null);
-
-  // Orders
-  const [orders, setOrders] = useState<Order[]>([]);
+  const dispatch = useDispatch<AppDispatch>();
+  const { selectedCustomerDetails, status } = useSelector(
+    (state: RootState) => state.customer
+  );
 
   useEffect(() => {
-    const customers = getStoredCustomers();
-    const found = customers.find((c) => c.id === id);
-    if (found) setCustomer(found);
+    if (id) {
+      dispatch(getCustomerById(id));
+    }
+  }, [dispatch, id]);
 
-    const orders = getStoredOrders();
+  const customer: Customer | null = useMemo(() => {
+    const u = selectedCustomerDetails?.user;
+    if (!u) return null;
+    const defaultAddr =
+      selectedCustomerDetails?.addresses?.find((a: any) => a.isDefault) ||
+      selectedCustomerDetails?.addresses?.[0] ||
+      {};
+    return {
+      id: u.userId || u._id,
+      name: u.name || "Customer",
+      email: u.email || "",
+      phone: u.phone || "",
+      avatar: u.image || "",
+      status: u.status === "suspended" ? "Blocked" : "Active",
+      group: "Regular",
+      totalOrders: Number(u.totalOrders ?? 0),
+      totalSpent: Number(u.totalSpent ?? 0),
+      createdAt: u.createdAt || new Date().toISOString(),
+      address: {
+        street: [defaultAddr.addressLine1, defaultAddr.addressLine2]
+          .filter(Boolean)
+          .join(", "),
+        city: defaultAddr.city || "",
+        state: defaultAddr.state || "",
+        pincode: defaultAddr.pinCode || "",
+        country: "India",
+      },
+      kids: selectedCustomerDetails?.kids || [],
+    } as unknown as Customer;
+  }, [selectedCustomerDetails]);
 
-    const customerOrders = orders.filter((o) => o.customer.id === id);
-    setOrders(customerOrders);
-  }, [id]);
+  if (status === "loading" && !selectedCustomerDetails) {
+    return (
+      <div className="py-20 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        <span>Loading customer details...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 max-w-full mx-auto">
@@ -246,7 +269,47 @@ export default function CustomerDetails() {
         </div>
       )}
 
-      <OrdersTable orders={orders} onOrdersChange={setOrders} />
+      <Card className="border border-border/60 shadow-xs bg-card">
+        <CardHeader className="pb-3 border-b border-border/50">
+          <CardTitle className="text-sm font-bold flex items-center gap-2">
+            <ShoppingBag className="h-4 w-4 text-primary" />
+            <span>Orders ({(selectedCustomerDetails?.orders || []).length})</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-4">
+          {(selectedCustomerDetails?.orders || []).length === 0 ? (
+            <p className="text-xs text-muted-foreground py-6 text-center">
+              No orders placed yet.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {(selectedCustomerDetails?.orders || []).map((o: any) => (
+                <div
+                  key={o._id}
+                  className="p-3.5 rounded-xl border border-border bg-background flex flex-wrap items-center justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-foreground font-mono">#{o.orderNumber}</p>
+                    <p className="text-muted-foreground mt-0.5">
+                      {o.createdAt ? new Date(o.createdAt).toLocaleDateString("en-IN") : ""} &bull;{" "}
+                      {(o.items || []).length} items &bull;{" "}
+                      <span className="capitalize font-medium text-foreground">{o.orderStatus}</span>
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-foreground text-sm">
+                      ₹{Number(o.totalAmount ?? 0).toFixed(2)}
+                    </p>
+                    <span className="text-[11px] text-muted-foreground capitalize">
+                      {o.paymentStatus}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

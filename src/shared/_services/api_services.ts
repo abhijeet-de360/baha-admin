@@ -9,6 +9,9 @@ const faqUrl = rootUrl + "/faq";
 const sizeUrl = rootUrl + "/size";
 const settingsUrl = rootUrl + "/settings";
 const couponUrl = rootUrl + "/coupon";
+const cartUrl = rootUrl + "/cart";
+const orderUrl = rootUrl + "/order";
+const userUrl = rootUrl + "/user";
 const categoryUrl = rootUrl + "/category";
 const subCategoryUrl = rootUrl + "/subCategory";
 const sizeChartUrl = rootUrl + "/sizeChart";
@@ -190,6 +193,51 @@ async function updateCoupon(id: string, data: object) {
 // Delete coupon service function
 async function deleteCoupon(id: string) {
   return await axios.delete(`${couponUrl}/delete/${id}`, {
+    headers: await authHeader(),
+  });
+}
+
+async function getAbandonedCarts() {
+  return await axios.get(`${cartUrl}/abandoned`, {
+    headers: await authHeader(),
+  });
+}
+
+async function getAllOrders() {
+  return await axios.get(`${orderUrl}/admin/list`, {
+    headers: await authHeader(),
+  });
+}
+
+async function updateOrderStatus(id: string, orderStatus: string) {
+  return await axios.patch(
+    `${orderUrl}/admin/status/${id}`,
+    { orderStatus },
+    { headers: await authHeader() }
+  );
+}
+
+async function getOrderInvoice(id: string) {
+  return await axios.get(`${orderUrl}/invoice/${id}`, {
+    responseType: "text",
+    headers: await authHeader(),
+  });
+}
+
+async function getAllCustomers(params?: {
+  keyword?: string;
+  sort?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  return await axios.get(`${userUrl}/admin/list`, {
+    params,
+    headers: await authHeader(),
+  });
+}
+
+async function getCustomerById(id: string) {
+  return await axios.get(`${userUrl}/admin/${id}`, {
     headers: await authHeader(),
   });
 }
@@ -485,6 +533,12 @@ export const service = {
   addCoupon,
   updateCoupon,
   deleteCoupon,
+  getAbandonedCarts,
+  getAllOrders,
+  updateOrderStatus,
+  getOrderInvoice,
+  getAllCustomers,
+  getCustomerById,
   getAllCategories,
   addCategory,
   updateCategory,

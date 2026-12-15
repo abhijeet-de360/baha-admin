@@ -1,20 +1,6 @@
 import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import slugify from "slugify";
-import {
-  ArrowLeft,
-  BookOpen,
-  CheckCircle2,
-  FileText,
-  Globe,
-  Image as ImageIcon,
-  Link as LinkIcon,
-  RefreshCw,
-  Save,
-  Sparkles,
-  Upload,
-  X,
-} from "lucide-react";
+import {  ArrowLeft,  BookOpen,  CheckCircle2,  FileText,  Globe,  Image as ImageIcon,  Link as LinkIcon,  RefreshCw,  Save,  Sparkles,  Upload,  X,} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

@@ -1,58 +1,64 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import type { AppDispatch, RootState } from '@/store/store'
+import { getAllCustomers } from '@/store/customerSlice'
 import InfiniteScroll from 'react-infinite-scroll-component'
-import {
-  Users,
-  Search,
-  Eye,
-  SquarePen,
-  Trash2,
-  Download,
-  Mail,
-  Phone,
-  MapPin,
-  ShoppingBag,
-  Sparkles,
-  ShieldAlert,
-  ArrowUpDown,
-  UserPlus,
-  IndianRupee
-} from 'lucide-react'
+import { Users, Search, Eye, Download, Mail, Phone, MapPin, ShoppingBag, Sparkles, ArrowUpDown, IndianRupee, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import {
-  type Customer,
-  getStoredCustomers,
-  saveStoredCustomers,
-} from '@/data/mockCustomers'
-import { getStoredOrders } from '@/data/mockOrders'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, } from '@/components/ui/dialog'
+import { type Customer, } from '@/data/mockCustomers'
 import { useNavigate } from 'react-router-dom'
 
 export default function Customers() {
   const navigate = useNavigate();
-  
-  const [customers, setCustomers] = useState<Customer[]>(getStoredCustomers)
+  const dispatch = useDispatch<AppDispatch>();
+  const {
+    customers: rawCustomers,
+    total: totalCustomers,
+    status: customerStatus,
+  } = useSelector((state: RootState) => state.customer);
+  const isLoading = customerStatus === 'loading' && rawCustomers.length === 0;
+
+  const [customers, setCustomers] = useState<Customer[]>([])
+
+  useEffect(() => {
+    const mapped: Customer[] = (rawCustomers || []).map((u: any) => ({
+      _id: u._id,
+      id: u.userId || u._id,
+      name: u.name || 'Customer',
+      email: u.email || '',
+      phone: u.phone || '',
+      avatar: u.image || '',
+      status: u.status === 'suspended' ? 'Suspended' : 'Active',
+      joinedAt: u.createdAt || new Date().toISOString(),
+      totalOrders: Number(u.totalOrders ?? 0),
+      totalSpent: Number(u.totalSpent ?? 0),
+      address: {
+        street: '',
+        city: '',
+        state: '',
+        pincode: '',
+      },
+      kids: [],
+    })) as unknown as Customer[];
+    setCustomers(mapped);
+  }, [rawCustomers]);
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<'highest_spent' | 'most_orders' | 'newest' | 'oldest' | 'name_asc'>('highest_spent')
+
+  useEffect(() => {
+    dispatch(
+      getAllCustomers({
+        keyword: searchQuery,
+        sort: sortBy,
+        limit: 10,
+        offset: 0,
+      })
+    );
+  }, [dispatch, searchQuery, sortBy]);
 
   // Infinite Scroll State
   const [visibleCount, setVisibleCount] = useState(10)
@@ -75,132 +81,9 @@ export default function Customers() {
   // Modals state
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false)
-  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null)
-
   // Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    avatar: '',
-    street: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    country: 'United States',
-  })
 
-  // Handle Save Customer (Create or Edit)
-  const handleOpenFormModal = (customer?: Customer) => {
-    if (customer) {
-      setEditingCustomer(customer)
-      setFormData({
-        name: customer.name,
-        email: customer.email,
-        phone: customer.phone,
-        avatar: customer.avatar || '',
-        street: customer.address.street,
-        city: customer.address.city,
-        state: customer.address.state,
-        zipCode: customer.address.zipCode,
-        country: customer.address.country,
-      })
-    } else {
-      setEditingCustomer(null)
-      setFormData({
-        name: '',
-        email: '',
-        phone: '',
-        avatar: '',
-        street: '',
-        city: '',
-        state: '',
-        zipCode: '',
-        country: 'United States',
-      })
-    }
-    setIsFormModalOpen(true)
-  }
 
-  const handleSaveCustomer = (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!formData.name.trim() || !formData.email.trim()) {
-      showToast('Name and Email are required.')
-      return
-    }
-
-    if (editingCustomer) {
-      // Update existing
-      const updatedList = customers.map((c) =>
-        c.id === editingCustomer.id
-          ? {
-              ...c,
-              name: formData.name.trim(),
-              email: formData.email.trim(),
-              phone: formData.phone.trim(),
-              avatar: formData.avatar.trim() || undefined,
-              address: {
-                street: formData.street.trim(),
-                city: formData.city.trim(),
-                state: formData.state.trim(),
-                zipCode: formData.zipCode.trim(),
-                country: formData.country.trim(),
-              },
-            }
-          : c
-      )
-      setCustomers(updatedList)
-      saveStoredCustomers(updatedList)
-      showToast(`Updated customer "${formData.name}" successfully.`)
-    } else {
-      // Create new customer
-      const newCustomer: Customer = {
-        id: `CUST-${Math.floor(1000 + Math.random() * 9000)}`,
-        name: formData.name.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim(),
-        avatar: formData.avatar.trim() || undefined,
-        status: 'Active',
-        group: 'Regular',
-        totalOrders: 0,
-        totalSpent: 0,
-        lastOrderDate: new Date().toISOString(),
-        address: {
-          street: formData.street.trim(),
-          city: formData.city.trim(),
-          state: formData.state.trim(),
-          zipCode: formData.zipCode.trim(),
-          country: formData.country.trim(),
-        },
-        createdAt: new Date().toISOString(),
-      }
-      const updatedList = [newCustomer, ...customers]
-      setCustomers(updatedList)
-      saveStoredCustomers(updatedList)
-      showToast(`Added new customer "${newCustomer.name}" successfully.`)
-    }
-
-    setIsFormModalOpen(false)
-  }
-
-  // Handle Delete Customer
-  const handleDeleteConfirm = () => {
-    if (!deleteTarget) return
-    const updatedList = customers.filter((c) => c.id !== deleteTarget.id)
-    setCustomers(updatedList)
-    saveStoredCustomers(updatedList)
-    showToast(`Customer "${deleteTarget.name}" deleted.`)
-    setDeleteTarget(null)
-  }
-
-  // Handle Open Detail Modal
-  const handleOpenDetailModal = (customer: Customer) => {
-    setSelectedCustomer(customer)
-    setIsDetailModalOpen(true)
-  }
 
   // Calculated Stats
   const stats = useMemo(() => {
@@ -212,57 +95,26 @@ export default function Customers() {
     return { total, totalOrdersSum, totalSpentSum, avgSpent }
   }, [customers])
 
-  // Filter & Search Logic
-  const filteredCustomers = useMemo(() => {
-    return customers
-      .filter((customer) => {
-        return (
-          customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          customer.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          customer.phone.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          customer.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          customer.address.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          customer.address.state.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-      })
-      .sort((a, b) => {
-        if (sortBy === 'highest_spent') return b.totalSpent - a.totalSpent
-        if (sortBy === 'most_orders') return b.totalOrders - a.totalOrders
-        if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        if (sortBy === 'oldest') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-        if (sortBy === 'name_asc') return a.name.localeCompare(b.name)
-        return 0
-      })
-  }, [customers, searchQuery, sortBy])
-
-  // Displayed items slice for InfiniteScroll
-  const displayedCustomers = useMemo(() => {
-    return filteredCustomers.slice(0, visibleCount)
-  }, [filteredCustomers, visibleCount])
-
   const fetchMoreCustomers = () => {
-    if (visibleCount < filteredCustomers.length) {
-      setVisibleCount((prev) => prev + 10)
+    if (customers.length < totalCustomers) {
+      dispatch(
+        getAllCustomers({
+          keyword: searchQuery,
+          sort: sortBy,
+          limit: 10,
+          offset: customers.length,
+        })
+      );
     }
-  }
+  };
 
-  // Related Orders for Selected Customer
-  const customerOrders = useMemo(() => {
-    if (!selectedCustomer) return []
-    const allOrders = getStoredOrders()
-    return allOrders.filter(
-      (ord) =>
-        ord.customer.email.toLowerCase() === selectedCustomer.email.toLowerCase() ||
-        ord.customer.name.toLowerCase() === selectedCustomer.name.toLowerCase()
-    )
-  }, [selectedCustomer])
 
   // Export CSV
   const handleExportCSV = () => {
     const headers = ['ID', 'Name', 'Email', 'Phone', 'Total Orders', 'Total Spent ($)', 'City', 'State', 'Joined Date']
     const csvRows = [
       headers.join(','),
-      ...filteredCustomers.map((c) =>
+      ...customers.map((c) =>
         [
           `"${c.id}"`,
           `"${c.name}"`,
@@ -330,13 +182,7 @@ export default function Customers() {
             Export CSV
           </Button>
 
-          <Button
-            onClick={() => handleOpenFormModal()}
-            className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md cursor-pointer"
-          >
-            <UserPlus className="h-4 w-4" /> 
-            Add Customer
-          </Button>
+
         </div>
       </div>
 
@@ -451,7 +297,12 @@ export default function Customers() {
 
       {/* Customers List Container */}
       <Card className="bg-card border-border shadow-xs overflow-hidden">
-        {displayedCustomers.length === 0 ? (
+        {isLoading ? (
+          <div className="py-16 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <span>Loading customers...</span>
+          </div>
+        ) : customers.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground">
             <div className="flex flex-col items-center justify-center gap-2">
               <Users className="h-10 w-10 text-muted-foreground/40" />
@@ -463,9 +314,9 @@ export default function Customers() {
           </div>
         ) : (
           <InfiniteScroll
-            dataLength={displayedCustomers.length}
+            dataLength={customers.length}
             next={fetchMoreCustomers}
-            hasMore={visibleCount < filteredCustomers.length}
+            hasMore={customers.length < totalCustomers}
             loader={
               <div className="py-4 text-center text-xs text-muted-foreground font-medium">
                 Loading more customers...
@@ -473,13 +324,13 @@ export default function Customers() {
             }
             endMessage={
               <div className="py-4 text-center text-xs text-muted-foreground font-medium">
-                Showing all {filteredCustomers.length} customers
+                Showing all {totalCustomers} customers
               </div>
             }
           >
             {/* Mobile & Tablet Card View (screens smaller than lg) */}
             <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
-              {displayedCustomers.map((customer) => (
+              {customers.map((customer) => (
                 <Card
                   key={customer.id}
                   className="rounded-2xl border border-border/70 bg-card/60 shadow-xs hover:border-indigo-500/40 transition-all p-4 space-y-3"
@@ -537,30 +388,14 @@ export default function Customers() {
                     <Button
                       variant="outline"
                       size="icon"
-                      onClick={() => handleOpenDetailModal(customer)}
+                      onClick={() => navigate(`/customers/${(customer as any)._id || customer.id}`)}
                       className="h-8 w-8 text-indigo-400 border-border hover:bg-indigo-500/10 cursor-pointer"
                       title="View Customer Profile"
                     >
                       <Eye className="h-3.5 w-3.5" />
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => handleOpenFormModal(customer)}
-                      className="h-8 w-8 text-amber-400 border-border hover:bg-amber-500/10 cursor-pointer"
-                      title="Edit"
-                    >
-                      <SquarePen className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => setDeleteTarget(customer)}
-                      className="h-8 w-8 text-rose-500 border-border hover:bg-rose-500/10 cursor-pointer"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+
+
                   </div>
                 </Card>
               ))}
@@ -573,14 +408,13 @@ export default function Customers() {
                   <tr className="border-b border-border bg-muted/30 text-[11px] uppercase font-bold text-muted-foreground tracking-wider">
                     <th className="py-3 px-4">Customer Details</th>
                     <th className="py-3 px-4">Contact Info</th>
-                    <th className="py-3 px-4">Location</th>
                     <th className="py-3 px-4 text-center">Orders</th>
                     <th className="py-3 px-4 text-right">Total Spent</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {displayedCustomers.map((customer) => (
+                  {customers.map((customer) => (
                     <tr key={customer.id} className="hover:bg-muted/20 transition-colors">
                       {/* Customer Details */}
                       <td className="py-4 px-4">
@@ -610,15 +444,6 @@ export default function Customers() {
                         </div>
                       </td>
 
-                      {/* Location */}
-                      <td className="py-4 px-4 text-xs text-muted-foreground">
-                        <div className="flex items-center gap-1 text-foreground font-medium">
-                          <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span>{customer.address.city}, {customer.address.state}</span>
-                        </div>
-                        <span className="text-[11px] text-muted-foreground pl-5">{customer.address.country}</span>
-                      </td>
-
                       {/* Orders Count */}
                       <td className="py-4 px-4 text-center font-semibold text-foreground">
                         <div className="inline-flex items-center gap-1 bg-muted/60 px-2.5 py-1 rounded-full text-xs">
@@ -640,30 +465,14 @@ export default function Customers() {
                           <Button
                             variant="outline"
                             size="icon"
-                            onClick={() => navigate(`/customers/${customer.id}`)}
+                            onClick={() => navigate(`/customers/${(customer as any)._id || customer.id}`)}
                             title="View Customer Profile"
                             className="h-8 w-8 text-indigo-400 border-border hover:bg-indigo-500/10 cursor-pointer"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={() => handleOpenFormModal(customer)}
-                            title="Edit"
-                            className="h-8 w-8 text-amber-400 border-border hover:bg-amber-500/10 cursor-pointer"
-                          >
-                            <SquarePen className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={() => setDeleteTarget(customer)}
-                            title="Delete"
-                            className="h-8 w-8 text-rose-500 border-border hover:bg-rose-500/10 cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+
+
                         </div>
                       </td>
                     </tr>
@@ -747,42 +556,6 @@ export default function Customers() {
                   </div>
                 </div>
               </div>
-
-              {/* Order History */}
-              <div className="space-y-3">
-                <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <ShoppingBag className="h-4 w-4 text-indigo-400" /> Order History ({customerOrders.length})
-                </h4>
-
-                {customerOrders.length === 0 ? (
-                  <p className="text-xs text-muted-foreground italic bg-muted/20 p-4 rounded-lg text-center">
-                    No matching orders logged in the store system for this customer email.
-                  </p>
-                ) : (
-                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                    {customerOrders.map((ord) => (
-                      <div
-                        key={ord.id}
-                        className="p-3 rounded-lg border border-border bg-background flex items-center justify-between text-xs hover:border-indigo-500/40 transition-colors"
-                      >
-                        <div>
-                          <p className="font-bold text-foreground font-mono">{ord.orderNumber}</p>
-                          <p className="text-muted-foreground mt-0.5">
-                            {new Date(ord.createdAt).toLocaleDateString()} &bull; {ord.items.length} items &bull;{' '}
-                            <span className="text-emerald-400 font-medium">{ord.orderStatus}</span>
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold text-foreground text-sm">${ord.totalAmount.toFixed(2)}</p>
-                          <span className="text-[10px] font-medium text-muted-foreground block mt-0.5">
-                            {ord.paymentStatus}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
 
             <DialogFooter className="border-t border-border pt-4 mt-6">
@@ -793,140 +566,6 @@ export default function Customers() {
           </DialogContent>
         </Dialog>
       )}
-
-      {/* Add / Edit Customer Form Modal */}
-      <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
-        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto bg-card border-border p-6">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center gap-2">
-              {editingCustomer ? <SquarePen className="h-5 w-5 text-indigo-400" /> : <UserPlus className="h-5 w-5 text-indigo-400" />}
-              {editingCustomer ? 'Edit Customer' : 'Add New Customer'}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              {editingCustomer
-                ? 'Update customer details and contact preferences.'
-                : 'Fill out the form below to register a new customer in the admin store.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveCustomer} className="space-y-4 pt-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">Full Name *</label>
-                <Input
-                  required
-                  placeholder="e.g. Sarah Jenkins"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">Email Address *</label>
-                <Input
-                  required
-                  type="email"
-                  placeholder="e.g. sarah@example.com"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">Phone Number</label>
-                <Input
-                  placeholder="e.g. +1 (555) 234-5678"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">Avatar Image URL</label>
-                <Input
-                  placeholder="https://..."
-                  value={formData.avatar}
-                  onChange={(e) => setFormData({ ...formData, avatar: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="border-t border-border pt-3 space-y-3">
-              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Address Details</h4>
-              <div className="space-y-1.5">
-                <label className="text-xs text-foreground">Street Address</label>
-                <Input
-                  placeholder="742 Evergreen Terrace"
-                  value={formData.street}
-                  onChange={(e) => setFormData({ ...formData, street: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-foreground">City</label>
-                  <Input
-                    placeholder="Springfield"
-                    value={formData.city}
-                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-foreground">State</label>
-                  <Input
-                    placeholder="IL"
-                    value={formData.state}
-                    onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-foreground">Zip Code</label>
-                  <Input
-                    placeholder="62704"
-                    value={formData.zipCode}
-                    onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <DialogFooter className="border-t border-border pt-4 gap-2">
-              <Button type="button" variant="outline" onClick={() => setIsFormModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white">
-                {editingCustomer ? 'Save Changes' : 'Create Customer'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Alert Dialog */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent className="bg-card border-border">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-rose-500" /> Confirm Deletion
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-xs text-muted-foreground">
-              Are you sure you want to remove customer{' '}
-              <span className="font-semibold text-foreground">"{deleteTarget?.name}"</span>? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="border-border">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-rose-600 hover:bg-rose-700 text-white"
-            >
-              Delete Customer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }

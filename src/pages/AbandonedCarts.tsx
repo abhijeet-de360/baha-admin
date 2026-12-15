@@ -4,7 +4,9 @@ import {
   ShoppingCart,
   Search,
   Clock,
-  X
+  X,
+  Loader2,
+  Mail,
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
@@ -13,12 +15,58 @@ import { Badge } from '@/components/ui/badge'
 
 import {
   type AbandonedCart,
-  getStoredAbandonedCarts,
 } from '@/data/mockAbandonedCarts'
+import { service } from '@/shared/_services/api_services'
 
 export default function AbandonedCarts() {
-  const [carts] = useState<AbandonedCart[]>(getStoredAbandonedCarts)
+  const [carts, setCarts] = useState<AbandonedCart[]>([])
+  const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCartIds, setSelectedCartIds] = useState<string[]>([])
+
+  useEffect(() => {
+    setLoading(true)
+    service
+      .getAbandonedCarts()
+      .then((res) => {
+        const list = res?.data?.data ?? []
+        const mapped: AbandonedCart[] = list.map((c: any) => {
+          const u = c.user || {}
+          const items = (c.items || []).map((item: any, idx: number) => {
+            const p = item.product || {}
+            return {
+              id: `${p._id || item.product || idx}`,
+              name: p.name || 'Product',
+              image: p?.variants?.[0]?.images?.[0]?.imageUrl || '',
+              size: item.variant || 'Free Size',
+              color: p?.variants?.[0]?.color?.name || '',
+              quantity: Number(item.quantity ?? 1),
+              price: Number(item.price ?? 0),
+            }
+          })
+          const totalValue = items.reduce(
+            (sum: number, it: any) => sum + it.price * it.quantity,
+            0
+          )
+          return {
+            id: c._id,
+            cartNumber: `CART-${String(c._id).slice(-6).toUpperCase()}`,
+            customer: {
+              name: u.name || 'Customer',
+              email: u.email || '',
+              phone: u.phone || '',
+              avatar: u.image || '',
+            },
+            items,
+            totalAmount: totalValue,
+            createdAt: c.updatedAt || c.createdAt || new Date().toISOString(),
+          } as AbandonedCart
+        })
+        setCarts(mapped)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
 
   // Infinite Scroll State
   const [visibleCount, setVisibleCount] = useState(10)
@@ -72,6 +120,35 @@ export default function AbandonedCarts() {
     return `${diffDays} days ago`
   }
 
+  const handleNotify = (
+    _channel: 'whatsapp' | 'email',
+    _cart: AbandonedCart
+  ) => {
+    // Action intentionally left empty
+  }
+
+  const toggleSelectCart = (id: string) => {
+    setSelectedCartIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    )
+  }
+
+  const allDisplayedSelected =
+    displayedCarts.length > 0 &&
+    displayedCarts.every((c) => selectedCartIds.includes(c.id))
+
+  const toggleSelectAll = () => {
+    if (allDisplayedSelected) {
+      setSelectedCartIds([])
+    } else {
+      setSelectedCartIds(displayedCarts.map((c) => c.id))
+    }
+  }
+
+  const handleBulkNotify = (_channel: 'whatsapp' | 'email') => {
+    // Bulk action intentionally left empty
+  }
+
   return (
     <div className="space-y-3 w-full max-w-full overflow-x-hidden mx-auto">
       {/* Top Banner Header & Search Controls */}
@@ -119,9 +196,48 @@ export default function AbandonedCarts() {
         </div>
       </div>
 
+      {/* Bulk Notification Bar */}
+      {selectedCartIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-primary/30 rounded-xl px-4 py-2.5 shadow-2xs">
+          <span className="text-xs font-semibold text-foreground">
+            {selectedCartIds.length} {selectedCartIds.length === 1 ? 'cart' : 'carts'} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleBulkNotify('whatsapp')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <img src="/assets/whatsapp.svg" alt="WhatsApp" className="h-3.5 w-3.5" />
+              <span>WhatsApp</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleBulkNotify('email')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              <span>Email</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedCartIds([])}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Table / Cards Display */}
       <Card className="border border-border/80 shadow-2xs bg-card rounded-xl overflow-hidden w-full">
-        {displayedCarts.length === 0 ? (
+        {loading ? (
+          <div className="py-14 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <span>Loading abandoned carts...</span>
+          </div>
+        ) : displayedCarts.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground p-4">
             <ShoppingCart className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
             <p className="text-sm font-semibold text-foreground">No abandoned carts found</p>
@@ -147,15 +263,34 @@ export default function AbandonedCarts() {
               <table className="w-full text-left text-xs border-collapse min-w-[850px]">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold uppercase tracking-wider">
+                    <th className="py-2.5 px-4 w-10">
+                      <input
+                        type="checkbox"
+                        checked={allDisplayedSelected}
+                        onChange={toggleSelectAll}
+                        aria-label="Select all carts"
+                        className="h-3.5 w-3.5 rounded accent-primary cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2.5 px-4 min-w-[220px]">Customer</th>
                     <th className="py-2.5 px-4 min-w-[380px]">Cart Items</th>
                     <th className="py-2.5 px-4 text-right min-w-[120px]">Total Amount</th>
                     <th className="py-2.5 px-4 text-right min-w-[130px]">Abandoned</th>
+                    <th className="py-2.5 px-4 text-right min-w-[150px]">Notify</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {displayedCarts.map((cart) => (
                     <tr key={cart.id} className="hover:bg-accent/30 transition-colors">
+                      <td className="py-3 px-4 align-top">
+                        <input
+                          type="checkbox"
+                          checked={selectedCartIds.includes(cart.id)}
+                          onChange={() => toggleSelectCart(cart.id)}
+                          aria-label={`Select ${cart.customer.name}`}
+                          className="h-3.5 w-3.5 rounded accent-primary cursor-pointer mt-1"
+                        />
+                      </td>
                       {/* Customer Details */}
                       <td className="py-3 px-4 align-top">
                         <div className="flex items-center gap-2.5">
@@ -217,6 +352,30 @@ export default function AbandonedCarts() {
                           <Clock className="h-3 w-3" />
                           {getRelativeTime(cart.createdAt)}
                         </span>
+                      </td>
+
+                      {/* Notify Actions */}
+                      <td className="py-3 px-4 text-right align-top">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!cart.customer.phone}
+                            onClick={() => handleNotify('whatsapp', cart)}
+                            title="Notify via WhatsApp"
+                            className="p-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            <img src="/assets/whatsapp.svg" alt="WhatsApp" className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!cart.customer.email}
+                            onClick={() => handleNotify('email', cart)}
+                            title="Notify via Email"
+                            className="p-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -29,7 +29,7 @@ export default function Coupons() {
       code: c.code || '',
       description: c.description || '',
       discountType:
-        c.discountType === 'free-shipping' ? 'free_shipping' : (c.discountType || 'percentage'),
+        c.discountType === 'freeShipping' ? 'free_shipping' : (c.discountType || 'percentage'),
       discountValue: Number(c.discountValue ?? 0),
       minSpend: Number(c.minOrderSpend ?? 0),
       maxDiscount: c.maxCapDiscount ?? undefined,
@@ -152,7 +152,7 @@ export default function Coupons() {
     const payload = {
       code: uppercaseCode,
       description: formDescription.trim(),
-      discountType: formDiscountType === 'free_shipping' ? 'free-shipping' : formDiscountType,
+      discountType: formDiscountType === 'free_shipping' ? 'freeShipping' : formDiscountType,
       discountValue: formDiscountType === 'free_shipping' ? 0 : Number(formDiscountValue),
       minOrderSpend: Number(formMinSpend) || 0,
       maxCapDiscount: formMaxDiscount === '' ? undefined : Number(formMaxDiscount),
