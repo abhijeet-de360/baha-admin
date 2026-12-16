@@ -1,4 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import type { AppDispatch, RootState } from '@/store/store'
+import { getAbandonedCarts } from '@/store/abandonedCartSlice'
 import InfiniteScroll from 'react-infinite-scroll-component'
 import {
   ShoppingCart,
@@ -15,58 +18,56 @@ import { Badge } from '@/components/ui/badge'
 
 import {
   type AbandonedCart,
-} from '@/data/mockAbandonedCarts'
-import { service } from '@/shared/_services/api_services'
+} from '@/utils/type'
 
 export default function AbandonedCarts() {
-  const [carts, setCarts] = useState<AbandonedCart[]>([])
-  const [loading, setLoading] = useState(true)
+  const dispatch = useDispatch<AppDispatch>()
+  const { abandonedCarts: rawCarts, status } = useSelector(
+    (state: RootState) => state.abandonedCart
+  )
+  const loading = status === 'loading'
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCartIds, setSelectedCartIds] = useState<string[]>([])
 
   useEffect(() => {
-    setLoading(true)
-    service
-      .getAbandonedCarts()
-      .then((res) => {
-        const list = res?.data?.data ?? []
-        const mapped: AbandonedCart[] = list.map((c: any) => {
-          const u = c.user || {}
-          const items = (c.items || []).map((item: any, idx: number) => {
-            const p = item.product || {}
-            return {
-              id: `${p._id || item.product || idx}`,
-              name: p.name || 'Product',
-              image: p?.variants?.[0]?.images?.[0]?.imageUrl || '',
-              size: item.variant || 'Free Size',
-              color: p?.variants?.[0]?.color?.name || '',
-              quantity: Number(item.quantity ?? 1),
-              price: Number(item.price ?? 0),
-            }
-          })
-          const totalValue = items.reduce(
-            (sum: number, it: any) => sum + it.price * it.quantity,
-            0
-          )
-          return {
-            id: c._id,
-            cartNumber: `CART-${String(c._id).slice(-6).toUpperCase()}`,
-            customer: {
-              name: u.name || 'Customer',
-              email: u.email || '',
-              phone: u.phone || '',
-              avatar: u.image || '',
-            },
-            items,
-            totalAmount: totalValue,
-            createdAt: c.updatedAt || c.createdAt || new Date().toISOString(),
-          } as AbandonedCart
-        })
-        setCarts(mapped)
+    dispatch(getAbandonedCarts())
+  }, [dispatch])
+
+  const carts: AbandonedCart[] = useMemo(() => {
+    return (rawCarts || []).map((c: any) => {
+      const u = c.user || {}
+      const items = (c.items || []).map((item: any, idx: number) => {
+        const p = item.product || {}
+        return {
+          id: `${p._id || item.product || idx}`,
+          name: p.name || 'Product',
+          image: p?.variants?.[0]?.images?.[0]?.imageUrl || '',
+          size: p?.variants?.[0]?.options?.[0]?.size?.name || item.variant || 'Free Size',
+          color: p?.variants?.[0]?.color?.name || '',
+          colorHex: p?.variants?.[0]?.color?.hexCode || '',
+          quantity: Number(item.quantity ?? 1),
+          price: Number(item.price ?? 0),
+        }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
+      const totalValue = items.reduce(
+        (sum: number, it: any) => sum + it.price * it.quantity,
+        0
+      )
+      return {
+        id: c._id,
+        cartNumber: `CART-${String(c._id).slice(-6).toUpperCase()}`,
+        customer: {
+          name: u.name || 'Customer',
+          email: u.email || '',
+          phone: u.phone || '',
+          avatar: u.image || '',
+        },
+        items,
+        totalAmount: totalValue,
+        createdAt: c.updatedAt || c.createdAt || new Date().toISOString(),
+      } as AbandonedCart
+    })
+  }, [rawCarts])
 
   // Infinite Scroll State
   const [visibleCount, setVisibleCount] = useState(10)
@@ -328,7 +329,15 @@ export default function AbandonedCarts() {
                                 <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                                   <span>{item.size}</span>
                                   <span>•</span>
-                                  <span>{item.color}</span>
+                                  <span className="inline-flex items-center gap-1">
+                                {(item as any).colorHex && (
+                                  <span
+                                    className="inline-block h-2.5 w-2.5 rounded-full border border-border shrink-0"
+                                    style={{ backgroundColor: (item as any).colorHex }}
+                                  />
+                                )}
+                                {item.color}
+                              </span>
                                   <span>•</span>
                                   <span>Qty: {item.quantity}</span>
                                 </div>
@@ -434,7 +443,15 @@ export default function AbandonedCarts() {
                             <div className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
                               <span>{item.size}</span>
                               <span>•</span>
-                              <span>{item.color}</span>
+                              <span className="inline-flex items-center gap-1">
+                                {(item as any).colorHex && (
+                                  <span
+                                    className="inline-block h-2.5 w-2.5 rounded-full border border-border shrink-0"
+                                    style={{ backgroundColor: (item as any).colorHex }}
+                                  />
+                                )}
+                                {item.color}
+                              </span>
                               <span>•</span>
                               <span>Qty: {item.quantity}</span>
                             </div>

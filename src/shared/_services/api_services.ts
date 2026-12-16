@@ -203,8 +203,15 @@ async function getAbandonedCarts() {
   });
 }
 
-async function getAllOrders() {
+async function getAllOrders(limit = 20, offset = 0) {
   return await axios.get(`${orderUrl}/admin/list`, {
+    params: { limit, offset },
+    headers: await authHeader(),
+  });
+}
+
+async function getOrderById(id: string) {
+  return await axios.get(`${orderUrl}/admin/${id}`, {
     headers: await authHeader(),
   });
 }
@@ -219,7 +226,7 @@ async function updateOrderStatus(id: string, orderStatus: string) {
 
 async function getOrderInvoice(id: string) {
   return await axios.get(`${orderUrl}/invoice/${id}`, {
-    responseType: "text",
+    responseType: "blob",
     headers: await authHeader(),
   });
 }
@@ -535,6 +542,7 @@ export const service = {
   deleteCoupon,
   getAbandonedCarts,
   getAllOrders,
+  getOrderById,
   updateOrderStatus,
   getOrderInvoice,
   getAllCustomers,

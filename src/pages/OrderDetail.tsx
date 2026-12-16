@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useDispatch, useSelector } from 'react-redux'
+import type { AppDispatch, RootState } from '@/store/store'
+import { getOrderById, updateOrderStatus } from '@/store/orderSlice'
 import {
   ArrowLeft,
   Calendar,
@@ -20,7 +23,8 @@ import {
   Phone,
   Mail,
   Copy,
-  Check
+  Check,
+  Loader2
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -37,17 +41,15 @@ import {
   type Order,
   type OrderStatus,
   type PaymentStatus,
-  getStoredOrders,
-  saveStoredOrders,
-} from '@/data/mockOrders'
+} from '@/utils/type'
 import { Input } from '@/components/ui/input'
 
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const dispatch = useDispatch<AppDispatch>()
+  const { selectedOrder, status: orderStateStatus } = useSelector((state: RootState) => state.order)
 
-  const [orders, setOrders] = useState<Order[]>(getStoredOrders)
-  const [order, setOrder] = useState<Order | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [copiedTracking, setCopiedTracking] = useState(false)
 
@@ -61,44 +63,37 @@ export default function OrderDetail() {
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false)
 
   useEffect(() => {
-    const stored = getStoredOrders()
-    setOrders(stored)
-    const found = stored.find((o) => o.id === id || o.orderNumber === id)
-    if (found) {
-      setOrder(found)
-      setEditStatus(found.orderStatus)
-      setEditTrackingNumber(found.trackingNumber || '')
-      setEditNotes(found.notes || '')
+    if (id) {
+      dispatch(getOrderById(id))
     }
-  }, [id])
+  }, [dispatch, id])
+
+  useEffect(() => {
+    if (selectedOrder) {
+      const s = selectedOrder.orderStatus || 'Processing'
+      setEditStatus((s.charAt(0).toUpperCase() + s.slice(1)) as OrderStatus)
+      setEditTrackingNumber(selectedOrder.trackingNumber || '')
+      setEditNotes(selectedOrder.notes || '')
+    }
+  }, [selectedOrder])
 
   const showToast = (msg: string) => {
     setToastMessage(msg)
     setTimeout(() => setToastMessage(null), 3500)
   }
 
-  const handleUpdateStatus = (e: React.FormEvent) => {
+  const handleUpdateStatus = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!order) return
+    if (!selectedOrder) return
 
-    const updatedList = orders.map((o) =>
-      o.id === order.id
-        ? {
-            ...o,
-            orderStatus: editStatus,
-            trackingNumber: editTrackingNumber.trim() || undefined,
-            notes: editNotes.trim() || undefined,
-            updatedAt: new Date().toISOString(),
-          }
-        : o
+    const ok = await dispatch(
+      updateOrderStatus(selectedOrder._id, editStatus.toLowerCase())
     )
-
-    const updatedOrder = updatedList.find((o) => o.id === order.id) || null
-    setOrders(updatedList)
-    saveStoredOrders(updatedList)
-    setOrder(updatedOrder)
-    setIsStatusModalOpen(false)
-    showToast(`Order status updated to "${editStatus}"`)
+    if (ok && id) {
+      dispatch(getOrderById(id))
+      setIsStatusModalOpen(false)
+      showToast(`Order status updated to "${editStatus}"`)
+    }
   }
 
   const handleCopyTracking = (tracking: string) => {
@@ -168,7 +163,18 @@ export default function OrderDetail() {
     }
   }
 
-  if (!order) {
+  if (orderStateStatus === 'loading') {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary mb-3" />
+        <p className="text-sm text-muted-foreground font-medium">
+          Loading order details...
+        </p>
+      </div>
+    )
+  }
+
+  if (!selectedOrder) {
     return (
       <div className="p-8 max-w-4xl mx-auto text-center space-y-4">
         <div className="p-4 rounded-full bg-muted inline-block text-muted-foreground">
@@ -186,7 +192,7 @@ export default function OrderDetail() {
   }
 
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-[1400px] mx-auto pb-16">
+    <div className="p-4 md:p-8 space-y-6 max-w-full mx-auto pb-16">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-20 right-6 z-50 flex items-center gap-2 bg-primary text-primary-foreground text-xs font-semibold px-4 py-3 rounded-2xl shadow-2xl border border-border animate-in fade-in slide-in-from-top-4">
@@ -211,14 +217,14 @@ export default function OrderDetail() {
           <div>
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl font-bold tracking-tight text-foreground font-mono">
-                {order.orderNumber}
+                {selectedOrder.orderNumber || selectedOrder._id}
               </h1>
-              {getStatusBadge(order.orderStatus)}
+              {getStatusBadge((selectedOrder.orderStatus ? selectedOrder.orderStatus.charAt(0).toUpperCase() + selectedOrder.orderStatus.slice(1) : 'Processing') as OrderStatus)}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5" />
               Placed on{' '}
-              {new Date(order.createdAt).toLocaleString('en-US', {
+              {new Date(selectedOrder.createdAt).toLocaleString('en-US', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}
@@ -230,9 +236,10 @@ export default function OrderDetail() {
           <Button
             variant="outline"
             onClick={() => {
-              setEditStatus(order.orderStatus)
-              setEditTrackingNumber(order.trackingNumber || '')
-              setEditNotes(order.notes || '')
+              const s = selectedOrder.orderStatus || 'Processing'
+              setEditStatus((s.charAt(0).toUpperCase() + s.slice(1)) as OrderStatus)
+              setEditTrackingNumber(selectedOrder.trackingNumber || '')
+              setEditNotes(selectedOrder.notes || '')
               setIsStatusModalOpen(true)
             }}
             className="gap-2 text-xs font-semibold border-border hover:bg-accent cursor-pointer"
@@ -261,29 +268,27 @@ export default function OrderDetail() {
               {
                 label: 'Processing',
                 step: 2,
-                active: ['Processing', 'Shipped', 'Delivered'].includes(order.orderStatus),
+                active: ['processing', 'shipped', 'delivered'].includes(String(selectedOrder.orderStatus || '').toLowerCase()),
               },
               {
                 label: 'Shipped',
                 step: 3,
-                active: ['Shipped', 'Delivered'].includes(order.orderStatus),
+                active: ['shipped', 'delivered'].includes(String(selectedOrder.orderStatus || '').toLowerCase()),
               },
-              { label: 'Delivered', step: 4, active: order.orderStatus === 'Delivered' },
+              { label: 'Delivered', step: 4, active: String(selectedOrder.orderStatus || '').toLowerCase() === 'delivered' },
             ].map((s, idx) => (
               <div
                 key={idx}
-                className={`p-4 rounded-2xl border text-center transition-all ${
-                  s.active
+                className={`p-4 rounded-2xl border text-center transition-all ${s.active
                     ? 'bg-emerald-500/10 border-emerald-500/30 text-foreground'
                     : 'bg-muted/30 border-border/50 text-muted-foreground'
-                }`}
+                  }`}
               >
                 <div
-                  className={`h-8 w-8 mx-auto mb-2 rounded-full flex items-center justify-center font-bold text-xs ${
-                    s.active
+                  className={`h-8 w-8 mx-auto mb-2 rounded-full flex items-center justify-center font-bold text-xs ${s.active
                       ? 'bg-emerald-500 text-white shadow-md'
                       : 'bg-muted text-muted-foreground border border-border'
-                  }`}
+                    }`}
                 >
                   {s.active ? <CheckCircle2 className="h-4 w-4" /> : s.step}
                 </div>
@@ -303,7 +308,7 @@ export default function OrderDetail() {
             <CardContent className="p-6 space-y-4">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Package className="h-4 w-4 text-indigo-500" />
-                Items Purchased ({order.items.reduce((acc, i) => acc + i.quantity, 0)})
+                Items Purchased ({(selectedOrder.items || []).reduce((acc: number, i: any) => acc + Number(i.quantity ?? 1), 0)})
               </h3>
 
               <div className="border border-border rounded-2xl overflow-x-auto">
@@ -318,39 +323,65 @@ export default function OrderDetail() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {order.items.map((item) => (
-                      <tr key={item.id} className="hover:bg-muted/20 transition-colors">
+                    {(selectedOrder.items || []).map((item: any, idx: number) => {
+                      const p = item.product || {}
+                      const variants = Array.isArray(p?.variants) ? p.variants : []
+                      const matchedVariant = variants.find((v: any) => String(v._id) === String(item.variantId)) || variants[0]
+                      const options = Array.isArray(matchedVariant?.options) ? matchedVariant.options : []
+                      const matchedOption = options.find((opt: any) => String(opt._id) === String(item.optionId)) || options[0]
+                      const unitPrice = Number(item.unitPrice ?? item.price ?? matchedOption?.discountPrice ?? matchedOption?.price ?? 0)
+                      const qty = Number(item.quantity ?? 1)
+                      const productName = p.name || item.name || 'Product'
+                      const sku = item.sku || matchedOption?.sku || p.sku || ''
+                      const image = item.image || matchedVariant?.images?.[0]?.imageUrl || p?.variants?.[0]?.images?.[0]?.imageUrl || ''
+                      const size = item.size || matchedOption?.size?.name || 'Free Size'
+                      const color = item.color || matchedVariant?.color?.name || ''
+                      const colorHex = item.colorHex || matchedVariant?.color?.hexCode || matchedVariant?.color?.code || ''
+                      return (
+                      <tr key={String(p._id || item._id || idx)} className="hover:bg-muted/20 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
                             <img
-                              src={item.image}
-                              alt={item.productName}
+                              src={image}
+                              alt={productName}
                               className="h-12 w-12 rounded-xl object-cover border border-border shrink-0 shadow-2xs"
                             />
-                            <span className="font-bold text-foreground text-sm line-clamp-1">
-                              {item.productName}
-                            </span>
+                            <div className="min-w-0">
+                              <span className="font-bold text-foreground text-sm line-clamp-1 block">
+                                {productName}
+                              </span>
+                              {sku && (
+                                <span className="text-[11px] font-mono text-muted-foreground">
+                                  SKU: {sku}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className="h-3.5 w-3.5 rounded-full border border-border shrink-0 shadow-2xs"
-                              style={{ backgroundColor: item.colorHex }}
-                            />
-                            <span className="font-medium text-foreground">{item.color}</span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {colorHex && (
+                              <span
+                                className="h-3.5 w-3.5 rounded-full border border-border shrink-0 shadow-2xs"
+                                style={{ backgroundColor: colorHex }}
+                              />
+                            )}
+                            {color && (
+                              <span className="font-medium text-foreground text-xs">{color}</span>
+                            )}
                             <span className="px-2 py-0.5 rounded-md bg-muted text-[10px] font-bold border border-border">
-                              {item.size}
+                              {size}
                             </span>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-center font-bold text-sm">{item.quantity}</td>
-                        <td className="py-3.5 px-4 text-right font-mono">${item.unitPrice.toFixed(2)}</td>
+                        <td className="py-3.5 px-4 text-center font-bold text-sm">{qty}</td>
+                        <td className="py-3.5 px-4 text-right font-mono">₹{unitPrice.toFixed(2)}</td>
                         <td className="py-3.5 px-4 text-right font-mono font-bold text-sm">
-                          ${(item.quantity * item.unitPrice).toFixed(2)}
+                          ₹{(qty * unitPrice).toFixed(2)}
                         </td>
                       </tr>
-                    ))}
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -366,24 +397,26 @@ export default function OrderDetail() {
                   <User className="h-4 w-4 text-indigo-500" /> Customer Information
                 </h4>
                 <div className="flex items-center gap-3 pt-1">
-                  {order.customer.avatar ? (
+                  {selectedOrder.user?.image ? (
                     <img
-                      src={order.customer.avatar}
-                      alt={order.customer.name}
+                      src={selectedOrder.user.image}
+                      alt={selectedOrder.customerName || selectedOrder.user?.name || 'Customer'}
                       className="h-11 w-11 rounded-full object-cover border border-border shadow-2xs"
                     />
                   ) : (
                     <div className="h-11 w-11 rounded-full bg-indigo-500/10 text-indigo-500 font-bold flex items-center justify-center text-sm">
-                      {order.customer.name.charAt(0)}
+                      {(selectedOrder.customerName || selectedOrder.user?.name || 'C').charAt(0)}
                     </div>
                   )}
                   <div className="space-y-0.5">
-                    <p className="font-bold text-foreground text-sm">{order.customer.name}</p>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Mail className="h-3 w-3 shrink-0" /> {order.customer.email}
+                    <p className="font-bold text-foreground text-sm">
+                      {selectedOrder.customerName || selectedOrder.user?.name || selectedOrder.shippingAddress?.name || 'Customer'}
                     </p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Phone className="h-3 w-3 shrink-0" /> {order.customer.phone}
+                      <Mail className="h-3 w-3 shrink-0" /> {selectedOrder.customerEmail || selectedOrder.user?.email || '—'}
+                    </p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Phone className="h-3 w-3 shrink-0" /> {selectedOrder.customerPhone || selectedOrder.user?.phone || selectedOrder.shippingAddress?.phone || '—'}
                     </p>
                   </div>
                 </div>
@@ -396,21 +429,49 @@ export default function OrderDetail() {
                 <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-indigo-500" /> Shipping Destination
                 </h4>
-                <div className="text-xs space-y-1 text-muted-foreground pt-1">
-                  <p className="font-bold text-foreground text-sm">{order.shippingAddress.street}</p>
-                  <p>
-                    {order.shippingAddress.city}, {order.shippingAddress.state}{' '}
-                    {order.shippingAddress.zipCode}
+                <div className="text-xs space-y-1.5 text-muted-foreground pt-1">
+                  {selectedOrder.shippingAddress?.name && (
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-foreground text-sm">
+                        {selectedOrder.shippingAddress.name}
+                      </span>
+                      {selectedOrder.shippingAddress?.addressType && (
+                        <Badge variant="outline" className="text-[10px] uppercase px-1.5 py-0">
+                          {selectedOrder.shippingAddress.addressType}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+                  <p className="font-medium text-foreground">
+                    {[selectedOrder.shippingAddress?.addressLine1, selectedOrder.shippingAddress?.addressLine2]
+                      .filter(Boolean)
+                      .join(', ') || '—'}
                   </p>
-                  <p className="font-medium">{order.shippingAddress.country}</p>
+                  {selectedOrder.shippingAddress?.landmark && (
+                    <p>Landmark: {selectedOrder.shippingAddress.landmark}</p>
+                  )}
+                  <p>
+                    {[selectedOrder.shippingAddress?.city, selectedOrder.shippingAddress?.state]
+                      .filter(Boolean)
+                      .join(', ')}
+                    {(selectedOrder.shippingAddress?.pinCode || selectedOrder.shippingAddress?.pincode)
+                      ? ` - ${selectedOrder.shippingAddress?.pinCode || selectedOrder.shippingAddress?.pincode}`
+                      : ''}
+                  </p>
+                  <p className="font-medium">{selectedOrder.shippingAddress?.country || 'India'}</p>
+                  {selectedOrder.shippingAddress?.phone && (
+                    <p className="flex items-center gap-1 pt-0.5">
+                      <Phone className="h-3 w-3 shrink-0" /> {selectedOrder.shippingAddress.phone}
+                    </p>
+                  )}
 
-                  {order.trackingNumber && (
+                  {selectedOrder.trackingNumber && (
                     <div className="pt-2 flex items-center justify-between bg-muted/40 p-2 rounded-xl border border-border/50">
                       <span className="font-mono text-xs font-bold text-indigo-400">
-                        {order.trackingNumber}
+                        {selectedOrder.trackingNumber}
                       </span>
                       <button
-                        onClick={() => handleCopyTracking(order.trackingNumber!)}
+                        onClick={() => handleCopyTracking(selectedOrder.trackingNumber)}
                         className="text-muted-foreground hover:text-foreground cursor-pointer"
                         title="Copy Tracking"
                       >
@@ -436,29 +497,29 @@ export default function OrderDetail() {
               <div className="space-y-2 text-xs font-mono">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Items Subtotal:</span>
-                  <span className="text-foreground font-semibold">${order.subtotal.toFixed(2)}</span>
+                  <span className="text-foreground font-semibold">₹{Number(selectedOrder.subtotal ?? 0).toFixed(2)}</span>
                 </div>
 
                 <div className="flex justify-between text-muted-foreground">
                   <span>Shipping Fee:</span>
-                  <span className="text-foreground font-semibold">${order.shippingFee.toFixed(2)}</span>
+                  <span className="text-foreground font-semibold">₹{Number(selectedOrder.deliveryFee ?? 0).toFixed(2)}</span>
                 </div>
 
                 <div className="flex justify-between text-muted-foreground">
                   <span>Estimated Tax:</span>
-                  <span className="text-foreground font-semibold">${order.tax.toFixed(2)}</span>
+                  <span className="text-foreground font-semibold">₹{Number(selectedOrder.tax ?? 0).toFixed(2)}</span>
                 </div>
 
-                {order.discount > 0 && (
+                {Number(selectedOrder.couponDiscount ?? 0) > 0 && (
                   <div className="flex justify-between text-emerald-500 font-semibold">
                     <span>Discount Applied:</span>
-                    <span>-${order.discount.toFixed(2)}</span>
+                    <span>-₹{Number(selectedOrder.couponDiscount ?? 0).toFixed(2)}</span>
                   </div>
                 )}
 
                 <div className="border-t border-border pt-3 mt-2 flex justify-between text-base font-bold text-foreground">
                   <span>Grand Total:</span>
-                  <span className="text-indigo-400 font-extrabold">${order.totalAmount.toFixed(2)}</span>
+                  <span className="text-indigo-400 font-extrabold">₹{Number(selectedOrder.totalAmount ?? 0).toFixed(2)}</span>
                 </div>
               </div>
 
@@ -467,23 +528,24 @@ export default function OrderDetail() {
                 <div className="space-y-1">
                   <span className="text-[10px] text-muted-foreground font-bold uppercase block">Payment Method</span>
                   <span className="font-semibold text-foreground flex items-center gap-1">
-                    <CreditCard className="h-3.5 w-3.5 text-muted-foreground" /> {order.paymentMethod}
+                    <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />{' '}
+                    {selectedOrder.paymentMethod === 'cashOnDelivery' || selectedOrder.paymentMethod === 'cod' ? 'COD' : 'Online'}
                   </span>
                 </div>
-                <div>{getPaymentBadge(order.paymentStatus)}</div>
+                <div>{getPaymentBadge((selectedOrder.paymentStatus ? selectedOrder.paymentStatus.charAt(0).toUpperCase() + selectedOrder.paymentStatus.slice(1) : 'Pending') as PaymentStatus)}</div>
               </div>
             </CardContent>
           </Card>
 
           {/* Admin Notes Card if present */}
-          {order.notes && (
+          {selectedOrder.notes && (
             <Card className="rounded-3xl border border-border bg-card shadow-xs">
               <CardContent className="p-5 space-y-2">
                 <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                   <FileText className="h-4 w-4 text-indigo-500" /> Customer Notes
                 </h4>
                 <p className="text-xs text-foreground italic bg-muted/30 p-3 rounded-xl border border-border/50">
-                  "{order.notes}"
+                  "{selectedOrder.notes}"
                 </p>
               </CardContent>
             </Card>
@@ -556,7 +618,7 @@ export default function OrderDetail() {
         <DialogContent className="sm:max-w-2xl rounded-3xl p-6 bg-card border-border max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b border-border pb-3">
             <DialogTitle className="text-lg font-bold flex items-center justify-between">
-              <span>Tax Invoice - {order.orderNumber}</span>
+              <span>Tax Invoice - {selectedOrder.orderNumber || selectedOrder._id}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -567,23 +629,30 @@ export default function OrderDetail() {
                 <p className="text-[11px] text-gray-500">Official Purchase Invoice</p>
               </div>
               <div className="text-right font-mono text-[11px]">
-                <p className="font-bold">{order.orderNumber}</p>
-                <p className="text-gray-500">{new Date(order.createdAt).toLocaleDateString()}</p>
+                <p className="font-bold">{selectedOrder.orderNumber || selectedOrder._id}</p>
+                <p className="text-gray-500">{new Date(selectedOrder.createdAt).toLocaleDateString()}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="font-bold text-[11px] uppercase text-gray-500">Billed To:</p>
-                <p className="font-bold text-sm">{order.customer.name}</p>
-                <p>{order.customer.email}</p>
-                <p>{order.customer.phone}</p>
+                <p className="font-bold text-sm">{selectedOrder.customerName || selectedOrder.user?.name || 'Customer'}</p>
+                <p>{selectedOrder.customerEmail || selectedOrder.user?.email || ''}</p>
+                <p>{selectedOrder.customerPhone || selectedOrder.user?.phone || ''}</p>
               </div>
               <div>
                 <p className="font-bold text-[11px] uppercase text-gray-500">Shipping Address:</p>
-                <p className="font-semibold">{order.shippingAddress.street}</p>
-                <p>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zipCode}</p>
-                <p>{order.shippingAddress.country}</p>
+                <p className="font-semibold">
+                  {[selectedOrder.shippingAddress?.addressLine1, selectedOrder.shippingAddress?.addressLine2]
+                    .filter(Boolean)
+                    .join(', ')}
+                </p>
+                <p>
+                  {selectedOrder.shippingAddress?.city}, {selectedOrder.shippingAddress?.state}{' '}
+                  {selectedOrder.shippingAddress?.pinCode || selectedOrder.shippingAddress?.pincode}
+                </p>
+                <p>{selectedOrder.shippingAddress?.country || 'India'}</p>
               </div>
             </div>
 
@@ -597,23 +666,28 @@ export default function OrderDetail() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {order.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="p-2 font-medium">{item.productName} ({item.color}, {item.size})</td>
-                    <td className="p-2 text-center">{item.quantity}</td>
-                    <td className="p-2 text-right font-mono">${item.unitPrice.toFixed(2)}</td>
-                    <td className="p-2 text-right font-mono font-bold">${(item.quantity * item.unitPrice).toFixed(2)}</td>
+                {(selectedOrder.items || []).map((item: any, idx: number) => {
+                  const p = item.product || {}
+                  const price = Number(item.unitPrice ?? item.price ?? p?.variants?.[0]?.options?.[0]?.discountPrice ?? 0)
+                  const qty = Number(item.quantity ?? 1)
+                  return (
+                  <tr key={String(p._id || item._id || idx)}>
+                    <td className="p-2 font-medium">{p.name || item.name || 'Product'}</td>
+                    <td className="p-2 text-center">{qty}</td>
+                    <td className="p-2 text-right font-mono">₹{price.toFixed(2)}</td>
+                    <td className="p-2 text-right font-mono font-bold">₹{(qty * price).toFixed(2)}</td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
 
             <div className="flex justify-end font-mono text-xs">
               <div className="w-48 space-y-1 text-right">
-                <div className="flex justify-between"><span>Subtotal:</span><span>${order.subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span>Shipping:</span><span>${order.shippingFee.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span>Tax:</span><span>${order.tax.toFixed(2)}</span></div>
-                <div className="flex justify-between font-bold text-sm border-t pt-1"><span>Total:</span><span>${order.totalAmount.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span>Subtotal:</span><span>₹{Number(selectedOrder.subtotal ?? 0).toFixed(2)}</span></div>
+                <div className="flex justify-between"><span>Shipping:</span><span>₹{Number(selectedOrder.deliveryFee ?? 0).toFixed(2)}</span></div>
+                <div className="flex justify-between"><span>Tax:</span><span>₹{Number(selectedOrder.tax ?? 0).toFixed(2)}</span></div>
+                <div className="flex justify-between font-bold text-sm border-t pt-1"><span>Total:</span><span>₹{Number(selectedOrder.totalAmount ?? 0).toFixed(2)}</span></div>
               </div>
             </div>
           </div>

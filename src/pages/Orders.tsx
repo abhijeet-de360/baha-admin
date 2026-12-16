@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import type { AppDispatch, RootState } from '@/store/store'
 import { getAllOrders } from '@/store/orderSlice'
@@ -10,87 +10,20 @@ import {
   Loader2,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
-import { type Order } from '@/data/mockOrders'
 import OrdersTable from '@/components/OrdersTable/OrdersTable'
 
-const toTitle = (val: string, fallback: string) =>
-  val ? val.charAt(0).toUpperCase() + val.slice(1) : fallback
 
 export default function Orders() {
   const dispatch = useDispatch<AppDispatch>()
-  const { orders: rawOrders, status: orderStatus } = useSelector(
-    (state: RootState) => state.order
-  )
+  const { orders: rawOrders, metrics, status: orderStatus } = useSelector((state: RootState) => state.order)
   const isLoading = orderStatus === 'loading' && rawOrders.length === 0
 
+  const limit = 20
+  const [offset, setOffset] = useState(0)
+
   useEffect(() => {
-    dispatch(getAllOrders())
-  }, [dispatch])
-
-  const orders: Order[] = useMemo(() => {
-    return (rawOrders || []).map((o: any) => {
-      const addr = o.shippingAddress || {}
-      const items = (o.items || []).map((item: any, idx: number) => {
-        const p = item.product || {}
-        const firstOpt = p?.variants?.[0]?.options?.[0]
-        const price = Number(firstOpt?.discountPrice ?? firstOpt?.price ?? 0)
-        return {
-          id: String(p._id || item._id || idx),
-          name: p.name || 'Product',
-          productName: p.name || 'Product',
-          image: p?.variants?.[0]?.images?.[0]?.imageUrl || '',
-          size: firstOpt?.size?.name || 'Free Size',
-          color: p?.variants?.[0]?.color?.name || '',
-          quantity: Number(item.quantity ?? 1),
-          price,
-          unitPrice: price,
-        }
-      })
-      return {
-        id: o._id,
-        orderNumber: o.orderNumber || o._id,
-        customer: {
-          name: o.customerName || o.user?.name || addr.name || 'Customer',
-          email: o.customerEmail || o.user?.email || '',
-          phone: o.customerPhone || o.user?.phone || addr.phone || '',
-          avatar: o.user?.image || '',
-        },
-        shippingAddress: {
-          street: [addr.addressLine1, addr.addressLine2].filter(Boolean).join(', '),
-          city: addr.city || '',
-          state: addr.state || '',
-          pincode: addr.pinCode || '',
-        },
-        items,
-        subtotal: Number(o.subtotal ?? 0),
-        deliveryFee: Number(o.deliveryFee ?? 0),
-        shippingFee: Number(o.deliveryFee ?? 0),
-        tax: 0,
-        discountAmount: Number(o.couponDiscount ?? 0),
-        totalAmount: Number(o.totalAmount ?? 0),
-        paymentMethod:
-          o.paymentMethod === 'cashOnDelivery' || o.paymentMethod === 'cod'
-            ? 'COD'
-            : 'Online',
-        paymentStatus: toTitle(o.paymentStatus, 'Pending') as Order['paymentStatus'],
-        orderStatus: toTitle(o.orderStatus, 'Processing') as Order['orderStatus'],
-        createdAt: o.createdAt || new Date().toISOString(),
-      } as Order
-    })
-  }, [rawOrders])
-
-  // KPI Metrics
-  const metrics = useMemo(() => {
-    const totalRevenue = orders
-      .filter((o) => o.paymentStatus === 'Paid')
-      .reduce((sum, o) => sum + o.totalAmount, 0)
-    const totalOrders = orders.length
-    const activeOrders = orders.filter(
-      (o) => o.orderStatus === 'Pending' || o.orderStatus === 'Processing' || o.orderStatus === 'Shipped'
-    ).length
-    const deliveredOrders = orders.filter((o) => o.orderStatus === 'Delivered').length
-    return { totalRevenue, totalOrders, activeOrders, deliveredOrders }
-  }, [orders])
+    dispatch(getAllOrders(limit, offset))
+  }, [dispatch, offset])
 
   return (
     <div className="space-y-4 max-w-full mx-auto">
@@ -178,10 +111,38 @@ export default function Orders() {
           </CardContent>
         </Card>
       ) : (
+        <>
         <OrdersTable
-          orders={orders}
+          orders={rawOrders}
           onOrdersChange={() => {}}
         />
+
+        {metrics.totalOrders > limit && (
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-xs text-muted-foreground">
+              Showing {offset + 1}–{Math.min(offset + rawOrders.length, metrics.totalOrders)} of {metrics.totalOrders} orders
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={offset === 0}
+                onClick={() => setOffset((prev) => Math.max(0, prev - limit))}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-50 cursor-pointer"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={offset + limit >= metrics.totalOrders}
+                onClick={() => setOffset((prev) => prev + limit)}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-50 cursor-pointer"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+        </>
       )}
     </div>
   )

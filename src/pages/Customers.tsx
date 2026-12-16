@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, } from '@/components/ui/dialog'
-import { type Customer, } from '@/data/mockCustomers'
+import { type Customer, } from '@/utils/type'
 import { useNavigate } from 'react-router-dom'
 
 export default function Customers() {

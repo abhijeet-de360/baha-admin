@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { type Customer } from "@/data/mockCustomers";
+import { type Customer } from "@/utils/type";
 import {  User,  Mail,  Phone,  MapPin,  ShoppingBag,  DollarSign,  CalendarDays,  Clock,  FileText,  Star,  ArrowLeft,  Loader2,} from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";

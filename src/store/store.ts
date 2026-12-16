@@ -19,6 +19,7 @@ import newsletterReducer from "./newsletterSlice";
 import contactUsReducer from "./contactUsSlice";
 import homePageBuilderReducer from "./homePageBuilderSlice";
 import reelReducer from "./reelSlice";
+import abandonedCartReducer from "./abandonedCartSlice";
 
 export const store = configureStore({
   reducer: {
@@ -42,6 +43,7 @@ export const store = configureStore({
     contactUs: contactUsReducer,
     homePageBuilder: homePageBuilderReducer,
     reel: reelReducer,
+    abandonedCart: abandonedCartReducer,
   },
 });
 

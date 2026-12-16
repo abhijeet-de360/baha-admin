@@ -33,8 +33,7 @@ import {
   type Order,
   type OrderStatus,
   type PaymentStatus,
-  saveStoredOrders,
-} from '@/data/mockOrders'
+} from '@/utils/type'
 import { useNavigate } from 'react-router-dom'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -206,7 +205,6 @@ export default function OrdersTable({
         ? { ...o, orderStatus: editStatus, trackingNumber: editTrackingNumber, notes: editNotes, updatedAt: new Date().toISOString() }
         : o,
     )
-    saveStoredOrders(updatedList)
     onOrdersChange?.(updatedList)
     setIsStatusModalOpen(false)
   }
@@ -332,7 +330,7 @@ export default function OrdersTable({
               <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
                 {displayedOrders.map((order) => (
                   <Card
-                    key={order.id}
+                    key={(order as any)._id || order.id}
                     className="rounded-2xl border border-border/70 bg-card/60 shadow-xs hover:border-border transition-all p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between border-b border-border/50 pb-2.5">
@@ -350,7 +348,7 @@ export default function OrdersTable({
                     <div className="space-y-1 text-xs">
                       <div className="flex items-center gap-1.5 font-bold text-foreground">
                         <User className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="truncate">{order.customer.name}</span>
+                        <span className="truncate">{order.customer?.name}</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
                         <MapPin className="h-3.5 w-3.5 shrink-0" />
@@ -398,7 +396,7 @@ export default function OrdersTable({
                   </thead>
                   <tbody className="divide-y divide-border/60">
                     {displayedOrders.map((order) => (
-                      <tr key={order.id} className="hover:bg-muted/20 transition-colors">
+                      <tr key={(order as any)._id || order.id} className="hover:bg-muted/20 transition-colors">
                         <td className="py-4 px-4">
                           <span className="text-sm font-bold text-foreground font-mono">{order.orderNumber}</span>
                           <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
@@ -407,17 +405,91 @@ export default function OrdersTable({
                           </div>
                         </td>
                         <td className="py-4 px-4">
-                          <div className="font-bold text-foreground text-xs">{order.customer.name}</div>
-                          <div className="text-[11px] text-muted-foreground truncate max-w-[150px]">{order.customer.email}</div>
+                          <div className="font-bold text-foreground text-xs">{order?.user?.name}</div>
+                          <div className="text-[11px] text-muted-foreground truncate max-w-[150px]">{order.user?.email}</div>
                         </td>
                         <td className="py-4 px-4 text-xs font-medium text-foreground">
-                          {order.items.reduce((s, i) => s + i.quantity, 0)} items
+                          <div className="space-y-1.5 min-w-[220px] max-w-[300px]">
+                            {order.items.map((rawItem: any, idx: number) => {
+                              const p = rawItem.product || {}
+                              const variants = Array.isArray(p?.variants) ? p.variants : []
+                              const matchedVariant =
+                                variants.find((v: any) => String(v._id) === String(rawItem.variantId)) ||
+                                variants[0]
+                              const options = Array.isArray(matchedVariant?.options)
+                                ? matchedVariant.options
+                                : []
+                              const matchedOption =
+                                options.find((opt: any) => String(opt._id) === String(rawItem.optionId)) ||
+                                options[0]
+                              const productName = p.name || rawItem.productName || rawItem.name || 'Product'
+                              const image =
+                                rawItem.image ||
+                                matchedVariant?.images?.[0]?.imageUrl ||
+                                p?.variants?.[0]?.images?.[0]?.imageUrl ||
+                                ''
+                              const size = rawItem.size || matchedOption?.size?.name || 'Free Size'
+                              const color = rawItem.color || matchedVariant?.color?.name || ''
+                              const colorHex = rawItem.colorHex || matchedVariant?.color?.hexCode || ''
+                              const qty = Number(rawItem.quantity ?? 1)
+                              const unitPrice = Number(
+                                rawItem.unitPrice ??
+                                  rawItem.price ??
+                                  matchedOption?.discountPrice ??
+                                  matchedOption?.price ??
+                                  0
+                              )
+                              return (
+                              <div
+                                key={`${String(p._id || rawItem._id || idx)}-${idx}`}
+                                className="flex items-center justify-between gap-2 bg-muted/40 px-2.5 py-1.5 rounded-lg border border-border/50"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {image && (
+                                    <img
+                                      src={image}
+                                      alt={productName}
+                                      className="h-7 w-7 rounded object-cover border border-border shrink-0"
+                                    />
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-foreground truncate text-[11px]">
+                                      {productName}
+                                    </div>
+                                    <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                      <span>{size}</span>
+                                      {color && (
+                                        <>
+                                          <span>•</span>
+                                          <span className="inline-flex items-center gap-1">
+                                            {colorHex && (
+                                              <span
+                                                className="inline-block h-2 w-2 rounded-full border border-border shrink-0"
+                                                style={{ backgroundColor: colorHex }}
+                                              />
+                                            )}
+                                            {color}
+                                          </span>
+                                        </>
+                                      )}
+                                      <span>•</span>
+                                      <span>Qty: {qty}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <span className="font-semibold text-foreground text-[11px] shrink-0">
+                                  ₹{(unitPrice * qty).toFixed(2)}
+                                </span>
+                              </div>
+                              )
+                            })}
+                          </div>
                         </td>
                         <td className="py-4 px-4 font-extrabold text-foreground text-sm">
                           ₹{order.totalAmount.toFixed(2)}
                         </td>
-                        <td className="py-4 px-4">{getPaymentBadge(order.paymentStatus)}</td>
-                        <td className="py-4 px-4">{getStatusBadge(order.orderStatus)}</td>
+                        <td className="py-4 px-4">{getPaymentBadge((order.paymentStatus ? order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1) : 'Pending') as PaymentStatus)}</td>
+                        <td className="py-4 px-4">{getStatusBadge((order.orderStatus ? (order.orderStatus.toLowerCase() === 'confirmed' ? 'Processing' : order.orderStatus.charAt(0).toUpperCase() + order.orderStatus.slice(1)) : 'Processing') as OrderStatus)}</td>
                         <td className="py-4 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             <Button variant="outline" size="icon" onClick={() => navigate(`/orders/${order.id}`)} className="h-8 w-8 text-indigo-400 border-border hover:bg-indigo-500/10 cursor-pointer" title="View Details">

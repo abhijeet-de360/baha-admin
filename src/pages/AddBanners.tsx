@@ -51,6 +51,7 @@ export interface AddBannerFormData {
   buttonLinkTarget: "category" | "product" | "custom";
   buttonLink: string;
   image: File | null;
+  mobileImage: File | null;
   order: number;
   startDate: string;
   endDate: string;
@@ -64,6 +65,7 @@ const INITIAL_FORM: AddBannerFormData = {
   buttonLinkTarget: "category",
   buttonLink: "/categories/organic-cotton",
   image: null,
+  mobileImage: null,
   order: 1,
   startDate: "",
   endDate: "",
@@ -84,8 +86,9 @@ export default function AddBanners() {
 
   const searchTimeoutRef = useRef<any>(null);
 
-  // File input ref
+  // File input refs
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mobileFileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch categories & products from Redux on mount
   const categoryVar = useSelector((state: RootState) => state.category);
@@ -114,30 +117,112 @@ export default function AddBanners() {
         }))
       : [];
 
-  // Handle Banner Image Upload
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  // Validate & set Desktop Banner Image (16:9 aspect ratio)
+  const validateAndSetDesktopImage = (file: File) => {
     if (!file.type.startsWith("image/")) {
       warningHandler("Please upload a valid image file (PNG, JPG, WEBP).");
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      warningHandler("Image size should be less than 10MB.");
+    if (file.size > 2 * 1024 * 1024) {
+      warningHandler("Image size should be less than 2MB.");
       return;
     }
 
-    setFormData((prev) => ({
-      ...prev,
-      image: file,
-    }));
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const ratio = img.width / img.height;
+      const expectedRatio = 16 / 9;
+      if (Math.abs(ratio - expectedRatio) > 0.08) {
+        warningHandler(
+          "Desktop banner image must be in 16:9 aspect ratio (e.g., 1920×1080 px)."
+        );
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        image: file,
+      }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      warningHandler("Failed to read image dimensions.");
+    };
+    img.src = objectUrl;
+  };
+
+  // Handle Desktop Banner Image Upload
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    validateAndSetDesktopImage(file);
+  };
+
+  // Validate & set Mobile Banner Image (3:4 aspect ratio)
+  const validateAndSetMobileImage = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      warningHandler("Please upload a valid image file (PNG, JPG, WEBP).");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      warningHandler("Image size should be less than 2MB.");
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const ratio = img.width / img.height;
+      const expectedRatio = 3 / 4;
+      if (Math.abs(ratio - expectedRatio) > 0.08) {
+        warningHandler(
+          "Mobile banner image must be in 3:4 aspect ratio (e.g., 672×941 px)."
+        );
+        if (mobileFileInputRef.current) mobileFileInputRef.current.value = "";
+        return;
+      }
+
+      setFormData((prev) => ({
+        ...prev,
+        mobileImage: file,
+      }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      warningHandler("Failed to read image dimensions.");
+    };
+    img.src = objectUrl;
+  };
+
+  // Handle Mobile Banner Image Upload
+  const handleMobileImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    validateAndSetMobileImage(file);
+  };
+
+  const handleMobileImageDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    validateAndSetMobileImage(file);
   };
 
   const removeImage = () => {
     setFormData((prev) => ({ ...prev, image: null }));
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const removeMobileImage = () => {
+    setFormData((prev) => ({ ...prev, mobileImage: null }));
+    if (mobileFileInputRef.current) mobileFileInputRef.current.value = "";
   };
 
   // Target link selection helper
@@ -195,7 +280,12 @@ export default function AddBanners() {
     }
 
     if (!formData.image) {
-      warningHandler("Please upload a banner image.");
+      warningHandler("Please upload a desktop banner image.");
+      return;
+    }
+
+    if (!formData.mobileImage) {
+      warningHandler("Please upload a mobile banner image.");
       return;
     }
 
@@ -212,6 +302,9 @@ export default function AddBanners() {
     }
     if (formData.image) {
       data.append("image", formData.image);
+    }
+    if (formData.mobileImage) {
+      data.append("mobileImage", formData.mobileImage);
     }
     data.append("order", String(Number(formData.order) || 0));
     data.append("status", formData.status || "active");
@@ -231,6 +324,7 @@ export default function AddBanners() {
   const handleReset = () => {
     setFormData(INITIAL_FORM);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (mobileFileInputRef.current) mobileFileInputRef.current.value = "";
   };
 
   return (
@@ -393,7 +487,8 @@ export default function AddBanners() {
                 </div>
               </CardHeader>
 
-              <CardContent className="p-5 space-y-4">
+              <CardContent className="p-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 text-foreground">
@@ -402,7 +497,7 @@ export default function AddBanners() {
                       <span className="text-rose-500">*</span>
                     </label>
                     <span className="text-[11px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
-                      Rec: 1920 × 750px (16:6 ~ 16:9)
+                      Rec: 1920 × 1080px (16:9)
                     </span>
                   </div>
 
@@ -459,7 +554,7 @@ export default function AddBanners() {
                           Click or drag banner image here to upload
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Supports PNG, JPG, WEBP up to 10 MB
+                          Supports PNG, JPG, WEBP up to 2 MB
                         </p>
                       </div>
                       <input
@@ -471,6 +566,84 @@ export default function AddBanners() {
                       />
                     </label>
                   )}
+                </div>
+
+                {/* Mobile Banner Image Upload */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-amber-500" />
+                      <span className="text-xs font-semibold text-foreground">
+                        Mobile Banner Image{" "}
+                        <span className="text-destructive">*</span>
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                      Rec: 672 × 941px (3:4)
+                    </span>
+                  </div>
+
+                  {formData.mobileImage ? (
+                    <div className="relative aspect-[3/4] w-44 mx-auto rounded-xl overflow-hidden border border-border bg-muted group">
+                      <img
+                        src={URL.createObjectURL(formData.mobileImage)}
+                        alt="Mobile Banner Preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-2">
+                        <label
+                          htmlFor="mobile-banner-image-upload"
+                          className="cursor-pointer bg-white text-black px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Upload className="w-3.5 h-3.5" /> Change Mobile Image
+                        </label>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={removeMobileImage}
+                          className="h-7 px-3 text-xs cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5 mr-1" /> Remove
+                        </Button>
+                      </div>
+                      <input
+                        ref={mobileFileInputRef}
+                        id="mobile-banner-image-upload"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleMobileImageChange}
+                      />
+                    </div>
+                  ) : (
+                    <label
+                      htmlFor="mobile-banner-image-upload"
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onDrop={handleMobileImageDrop}
+                      className="flex flex-col items-center justify-center aspect-[3/4] w-44 mx-auto border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors p-4 text-center"
+                    >
+                      <Upload className="w-5 h-5 text-amber-500 mb-1.5" />
+                      <span className="text-xs font-semibold text-foreground">
+                        Upload Mobile Banner Image
+                      </span>
+                      <span className="text-[10px] text-muted-foreground mt-0.5">
+                        3:4 aspect ratio, up to 2MB
+                      </span>
+                      <input
+                        ref={mobileFileInputRef}
+                        id="mobile-banner-image-upload"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleMobileImageChange}
+                      />
+                    </label>
+                  )}
+                </div>
                 </div>
               </CardContent>
             </Card>
@@ -1000,9 +1173,11 @@ export default function AddBanners() {
 
                     {/* Mobile Banner Canvas */}
                     <div className="relative aspect-3/4 w-full overflow-hidden flex items-center bg-slate-900">
-                      {formData.image ? (
+                      {formData.mobileImage || formData.image ? (
                         <img
-                          src={URL.createObjectURL(formData.image)}
+                          src={URL.createObjectURL(
+                            (formData.mobileImage || formData.image)!
+                          )}
                           alt="Mobile Preview"
                           className="w-full h-full object-cover"
                         />

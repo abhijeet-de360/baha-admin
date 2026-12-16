@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Mail, Loader2 } from "lucide-react";
+import { Mail, Loader2, Download } from "lucide-react";
 import type { AppDispatch, RootState } from "@/store/store";
 import { getNewsletterList, STATUS } from "@/store/newsletterSlice";
 
@@ -15,6 +15,34 @@ export default function Newsletter() {
   }, [dispatch]);
 
   const isLoading = status === STATUS.LOADING;
+
+  const handleExportCsv = () => {
+    if (!newsletters || newsletters.length === 0) return;
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? "");
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+    const headers = ["#", "Email", "Subscribed At"];
+    const rows = newsletters.map((item, idx) => [
+      idx + 1,
+      item.email || "",
+      item.createdAt ? new Date(item.createdAt).toISOString() : "",
+    ]);
+    const csvContent = [
+      headers.map(escapeCsv).join(","),
+      ...rows.map((row) => row.map(escapeCsv).join(",")),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "newsletter-subscribers.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   if (isLoading) {
     return (
@@ -39,6 +67,16 @@ export default function Newsletter() {
             Total subscribers: {total}
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={newsletters.length === 0}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm disabled:opacity-50 cursor-pointer self-start sm:self-auto"
+        >
+          <Download className="h-4 w-4" />
+          Export CSV
+        </button>
       </div>
 
       <div className="rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden">
